@@ -287,6 +287,7 @@ function insigniaLinea(n) {
   const breve = n.canal_tipo === 'whatsapp_api' ? 'Verificado' : 'Normal';
   return `<span class="card-linea ${l.clase}" title="${esc(l.texto)}${n.canal_nombre ? ' · ' + esc(n.canal_nombre) : ''}">${ic(l.icono)}${breve}</span>`;
 }
+const primerNombre = v => String(v || '').trim().split(/\s+/).slice(0, 2).join(' ');
 function tarjeta(n) {
   const marc = n.marcadores || [];
   const abierta = ABIERTAS.includes(n.etapa);
@@ -296,10 +297,14 @@ function tarjeta(n) {
   if (compras >= 2) chips.push(`<span class="tj-et tj-fre">${ic('estrella')} Cliente frecuente · ${compras} compras</span>`);
   else if (marc.includes('frecuente') && fx('marcadorFrecuente')) chips.push(`<span class="tj-et tj-fre">${ic('estrella')} Cliente frecuente</span>`);
   if (marc.includes('regestionado') && fx('marcadorRegestion')) chips.push(`<span class="tj-et">${ic('regestion')} Re gestionado</span>`);
-  if (marc.includes('transferido') && fx('marcadorTransferido')) chips.push(`<span class="tj-et">${ic('transferir')} Transferido</span>`);
+  const trVigente = n.transferencia && !['ganado', 'cerrado'].includes(n.etapa);
+  if (marc.includes('transferido') && fx('marcadorTransferido') && !trVigente) chips.push(`<span class="tj-et">${ic('transferir')} Transferido</span>`);
   if (marc.includes('manual')) chips.push(`<span class="tj-et">${ic('lapiz')} Manual</span>`);
   if (Number(n.n_ubicaciones) > 0) chips.push(`<span class="tj-et">${ic('pin')} Dirección</span>`);
   if (n.bot_activo === false) chips.push(`<span class="tj-et">${ic('bot')} Bot apagado</span>`);
+  // Transferencia vigente: quién pasó la negociación a quién, hasta que se cierre.
+  const tr = n.transferencia;
+  if (trVigente) chips.unshift(`<span class="tj-et tj-tr" title="Transferida por ${esc(tr.por || tr.de || '')}">${ic('transferir')} ${esc(primerNombre(tr.de) || 'Sin asignar')} → ${esc(primerNombre(tr.a))}</span>`);
   const u = abierta ? urgencia(n) : null;
   if (u?.nivel === 0) chips.unshift(`<span class="tj-et tj-luna">${ic('luna')} Fuera de horario · se atiende ${esc(u.abre)}</span>`);
   const visibles = chips.slice(0, 3), ocultos = chips.slice(3);

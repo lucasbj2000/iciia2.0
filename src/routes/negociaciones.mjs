@@ -3,7 +3,7 @@ import { pasarAWhatsApp } from '../redes-a-whatsapp-impar.mjs';
 import { q, telNorm } from '../db.mjs';
 import { requiere, alcanceSQL } from '../auth.mjs';
 import {
-  notificar, auditar, historial, etapaActiva, etapasActivas, nombreEtapa,
+  notificar, auditar, historial, etapaActiva, etapasActivas, nombreEtapa, esEtapaTerminal,
   asignarEquitativo, responsableUltimoCierre, negActivaDeContacto, negActivaPorTel, crearContacto, buscarContacto
 } from '../core.mjs';
 import { emitir } from '../realtime.mjs';
@@ -53,7 +53,11 @@ const SELECT_TABLERO = `
               AND COALESCE(m.especial,'') NOT IN ('reaccion','sistema') AND m.reemplazado_por IS NULL
             ORDER BY m.ts DESC LIMIT 1) END AS ultimo_cliente,
          CASE WHEN n.etapa IN ('nuevo','contactado','espera') THEN (
-           SELECT count(*)::int FROM negociaciones g WHERE g.contacto_id=n.contacto_id AND g.etapa='ganado') END AS compras
+           SELECT count(*)::int FROM negociaciones g WHERE g.contacto_id=n.contacto_id AND g.etapa='ganado') END AS compras,
+         -- Quién transfirió a quién: visible en la tarjeta solo mientras la negociación sigue abierta.
+         CASE WHEN n.etapa NOT IN ('ganado','cerrado') THEN (
+           SELECT json_build_object('de', t.de_nombre, 'a', t.a_nombre, 'por', t.por, 'ts', t.ts)
+             FROM transferencias t WHERE t.negociacion_id=n.id ORDER BY t.ts DESC LIMIT 1) END AS transferencia
     FROM negociaciones n
     JOIN contactos c ON c.id=n.contacto_id
     LEFT JOIN usuarios u ON u.id=n.agente_id
@@ -221,6 +225,7 @@ r.post('/:id/transferir', requiere(), async (req, res) => {
     if (!dest) return res.status(404).json({ error: 'No hay otro agente activo en ese departamento.' });
   }
   if (!dest) return res.status(404).json({ error: 'usuario destino inválido' });
+  if (dest.id === n.agente_id) return res.status(409).json({ error: `La negociación ya está asignada a ${dest.nombre}.` });
 
   const { rows: ant } = await q('SELECT nombre FROM usuarios WHERE id=$1', [n.agente_id]);
   const marcadores = new Set(n.marcadores || []);
@@ -228,13 +233,18 @@ r.post('/:id/transferir', requiere(), async (req, res) => {
   await q(`INSERT INTO transferencias (empresa_id,negociacion_id,de_nombre,a_nombre,por,nota)
            VALUES ($1,$2,$3,$4,$5,$6)`,
     [req.empresaId, n.id, ant[0]?.nombre || null, dest.nombre, req.user.nombre, nota || '']);
-  await q(`UPDATE negociaciones SET agente_id=$3, sucursal=$4, linea=$5, marcadores=$6, actualizado=now()
+  // Una negociación abierta transferida vuelve a «Nuevo contacto» para que quien la recibe la atienda primero.
+  const aNuevo = !esEtapaTerminal(n.etapa);
+  await q(`UPDATE negociaciones SET agente_id=$3, sucursal=$4, linea=$5, marcadores=$6, actualizado=now(),
+            etapa=CASE WHEN $7 THEN 'nuevo' ELSE etapa END,
+            entrada_etapa=CASE WHEN $7 THEN now() ELSE entrada_etapa END,
+            aviso_sla=CASE WHEN $7 THEN FALSE ELSE aviso_sla END
             WHERE id=$1 AND empresa_id=$2`,
-    [n.id, req.empresaId, dest.id, dest.sucursal, dest.linea, JSON.stringify([...marcadores])]);
+    [n.id, req.empresaId, dest.id, dest.sucursal, dest.linea, JSON.stringify([...marcadores]), aNuevo]);
   await q('UPDATE contactos SET responsable_id=$3 WHERE id=$1 AND empresa_id=$2',
     [n.contacto_id, req.empresaId, dest.id]);
   await historial(req.empresaId, n.id,
-    `⇄ Transferida de ${ant[0]?.nombre || 'sin asignar'} a ${dest.nombre}${nota ? ' · ' + nota : ''}`, req.user.nombre);
+    `⇄ Transferida de ${ant[0]?.nombre || 'sin asignar'} a ${dest.nombre}${aNuevo && n.etapa !== 'nuevo' ? ' · vuelve a Nuevo contacto' : ''}${nota ? ' · ' + nota : ''}`, req.user.nombre);
   await notificar(emp, 'transfer', { origenUsr: req.user.nombre, cliente: n.cliente }, [dest.id], n.id);
   await auditar(req.empresaId, req.user.nombre, 'Transferencia', `→ ${dest.nombre}`, req.ip);
   emitir(req.empresaId, 'neg:patch', { id: n.id });

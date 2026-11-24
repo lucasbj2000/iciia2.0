@@ -76,6 +76,8 @@ function pintar() {
   if (marc.includes('regestionado') && fx('marcadorRegestion')) chips.push(`<span class="tag t-re">${ic('regestion')} Re gestionado</span>`);
   if (marc.includes('transferido') && fx('marcadorTransferido')) chips.push(`<span class="tag t-tr">${ic('transferir')} Transferido</span>`);
   if (marc.includes('manual')) chips.push(`<span class="tag t-man">${ic('lapiz')} Carga manual</span>`);
+  const trf = (n.transferencias || [])[0];
+  if (trf && !cerrada) chips.unshift(`<span class="tag t-tr" title="${esc(trf.nota || '')}">${ic('transferir')} Transferida de ${esc(trf.de_nombre || 'sin asignar')} a ${esc(trf.a_nombre)}</span>`);
   const ubis = n.ubicaciones || [];
 
   const puedeBorrar = esAdmin() && fx('eliminarNegociaciones');
@@ -85,6 +87,7 @@ function pintar() {
      ${!cerrada ? `<label class="meta-item meta-tel" title="Número del cliente al que responderá esta negociación">${ic('celular')}<span class="sr">Número del cliente al que responderá esta negociación</span>
        <select id="f-telefono-chat" aria-label="Número de destino del chat" disabled><option>Consultando números…</option></select></label>` : ''}
      <span class="tj-zona f-sello">${selloHTML(n)}</span>${lineaFicha(n)}
+     ${trf && !cerrada ? `<span class="meta-item meta-trf" title="Transferida por ${esc(trf.por || '')}${trf.nota ? ' · ' + esc(trf.nota) : ''}">${ic('transferir')}${esc(trf.de_nombre || 'Sin asignar')} → ${esc(trf.a_nombre)}</span>` : ''}
      <label class="meta-item meta-bot" title="Respuestas automáticas en esta conversación">${ic('bot')}Bot
        <span class="sw"><input type="checkbox" id="f-bot" ${n.bot_activo !== false ? 'checked' : ''} aria-label="Bot activo en esta conversación"><i></i></span></label>
      ${ubis.length && fx('detectarUbicacion') ? `<button type="button" class="meta-item meta-btn" data-abrir-info>${ic('pin')}${ubis.length} ${ubis.length === 1 ? 'dirección' : 'direcciones'}</button>` : ''}

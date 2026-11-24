@@ -23,6 +23,7 @@ try{
    "entrada_etapa timestamptz,telefono_destino TEXT);");
  await c.query("CREATE TABLE ubicaciones(id UUID PRIMARY KEY,negociacion_id UUID,empresa_id UUID);");
  await c.query("CREATE TABLE mensajes(id UUID PRIMARY KEY,negociacion_id UUID,dir TEXT,txt TEXT,media_tipo TEXT,ts timestamptz,especial TEXT,reemplazado_por UUID);");
+await c.query("CREATE TABLE transferencias(id UUID PRIMARY KEY DEFAULT gen_random_uuid(),negociacion_id UUID,de_nombre TEXT,a_nombre TEXT,por TEXT,ts timestamptz DEFAULT now());");
  await c.query("CREATE INDEX ON mensajes(negociacion_id,ts)");
  const mig=readFileSync(new URL('../src/migrations/024_indices_rendimiento_impar.sql',import.meta.url),'utf8');
  await c.query(mig);await c.query(mig);
