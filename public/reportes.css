@@ -232,3 +232,11 @@
 .rep-mini-ejes span:last-child{display:flex;justify-content:space-between;font-size:var(--fs-xs);color:var(--muted)}
 .rep-mini-barras{justify-content:space-between}
 .rep-mini-b{max-width:none}
+
+/* Reporte de campañas */
+.rc-sugs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.rc-sug{border:1px solid var(--line);background:var(--surface2);color:var(--txt);border-radius:999px;padding:6px 12px;font:inherit;font-size:.9em;cursor:pointer;text-align:left}
+.rc-sug b{margin-left:6px;color:var(--verde-texto)}
+.rc-sug:hover,.rc-sug:focus-visible{border-color:var(--verde);outline:none}
+.rc-cifras{margin:10px 0 12px}
+.rc-barra{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}

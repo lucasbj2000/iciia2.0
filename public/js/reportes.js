@@ -3,6 +3,7 @@
    admin/gerente ven toda la empresa, jefe su equipo y agente sus propias negociaciones. */
 import { $, $$, esc, S, get, gs, fd, fdate, fx, etapa, bajar, vacio, skeleton, toast, DISPONIBILIDAD } from './core.js';
 import { fichaNeg } from './ficha.js';
+import { seccionCampanas, montarCampanas } from './reporte-campanas.js';
 import { montarCalendarioEstados } from './calendario-estados.js';
 import { ic } from './iconos.js';
 import { hoja, registro, crucesAnillo } from './graficos-impar.js';
@@ -492,6 +493,8 @@ function pintar(d) {
      <section class="card-box rep-card"><h3>Motivos de cierre sin venta</h3>${motivos(cer)}</section>
    </div>
 
+   ${esAgente ? '' : seccionCampanas()}
+
    <section class="card-box rep-card"><h3>Detalle de negociaciones</h3>
      <div class="rep-filtros"><input id="rep-q" type="search" placeholder="Buscar cliente, responsable o teléfono" value="${esc(FILTRO.q)}" aria-label="Buscar en el detalle">
        <select id="rep-etapa" aria-label="Filtrar por etapa"><option value="">Todas las etapas</option>
@@ -500,6 +503,7 @@ function pintar(d) {
   </div>`;
 
   montarCalendarioEstados($('#rep-cal-estados'), { personas: d.universo || [], esAgente });
+  if (!esAgente) montarCampanas({ desde: d.desde, hasta: d.hasta });
   const root = $('#view');
   // Orden de entrada: cada bloque aparece un instante después del anterior.
   $$('.rep > section, .rep > .rep-grid > section', root).forEach((el, i) => { el.classList.add('rep-anima'); el.style.setProperty('--i', i); });

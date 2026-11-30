@@ -81,6 +81,8 @@ jobs:
         run: node scripts/test-wa-usuario-bsuid-impar.mjs
       - name: Transferencia con prioridad
         run: node scripts/test-transferencia-prioridad-impar.mjs
+      - name: Reporte de campañas
+        run: node scripts/test-reporte-campanas-impar.mjs
       - name: Respuestas citadas WhatsApp QR y Cloud API
         run: node scripts/test-citas-impar.mjs
       - name: Mensajes editados por clientes

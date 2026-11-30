@@ -1,0 +1,20 @@
+/** IMPAR · reporte de campañas por mensaje automático (p. ej. «Mas info de GREEN FRIDAY»). */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const leer = r => readFileSync(new URL('../' + r, import.meta.url), 'utf8');
+const mod = leer('src/reporte-campanas-impar.mjs');
+const normalizar = new Function('return ' + mod.match(/export const normalizar = (s => [\s\S]*?\.trim\(\));/)[1])();
+assert.equal(normalizar('  Más   info de GREEN FRIDAY '), 'mas info de green friday');
+assert.match(mod, /m\.dir='in' AND m\.ts >= \$2::timestamptz AND m\.ts < \$3::timestamptz/, 'solo mensajes del cliente dentro del período');
+assert.match(mod, /FROM historial h/, 'también cuenta a quienes llegaron desde un anuncio de Meta');
+assert.match(mod, /GROUP BY id\)/, 'una fila por negociación aunque haya varios mensajes iguales');
+assert.match(mod, /patron\.length < 3/, 'exige un texto mínimo');
+const rutas = leer('src/routes/varios.mjs');
+assert.match(rutas, /r\.get\('\/reportes\/campanas', requiere\(\)/);
+assert.match(rutas, /alcanceSQL\(req\.user, req\.empresaId, 'n', 5\)/, 'respeta lo que cada rol puede ver');
+const vista = leer('public/js/reportes.js');
+assert.match(vista, /\$\{esAgente \? '' : seccionCampanas\(\)\}/);
+const ui = leer('public/js/reporte-campanas.js');
+assert.match(ui, /Exportar CSV/); assert.match(ui, /data-rc-sug/);
+assert.match(leer('src/migrations/047_reporte_campanas_impar.sql'), /idx_msg_emp_in_ts/);
+console.log('✓ Reporte de campañas: busca por mensaje automático o anuncio, por período y con exportación');

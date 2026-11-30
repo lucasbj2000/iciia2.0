@@ -6,6 +6,7 @@ import { notificar, horasLaborales, auditar } from '../core.mjs';
 import { problemaClave } from '../seguridad-impar.mjs';
 import { rangoDesdeConsulta, tiemposRespuesta, fechaLocal } from '../tiempos-respuesta-impar.mjs';
 import { emitir } from '../realtime.mjs';
+import { negociacionesDeCampana, sugerenciasCampanas } from '../reporte-campanas-impar.mjs';
 import { fotoSala, climaSucursales, ROLES_SALA } from '../sala-control-impar.mjs';
 import bcrypt from 'bcryptjs';
 
@@ -273,6 +274,22 @@ r.get('/reportes/estados', requiere(), async (req, res) => {
   const tiempos = await tiemposAsesores(req.empresaId, ids, rango);
   res.json({ desde: rango.desde, hasta: rango.hasta, hoy: fechaLocal(new Date()),
     personas: universo.map(u => ({ id: u.id, nombre: u.nombre, rol: u.rol, sucursal: u.sucursal })), tiempos });
+});
+
+/** Reporte de campañas: quiénes entraron con el mensaje automático de una campaña o desde un anuncio. */
+r.get('/reportes/campanas', requiere(), async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const rango = rangoDesdeConsulta(req.query);
+  const ini = rango.ini.toISOString(), fin = rango.fin.toISOString();
+  const texto = String(req.query.texto || '').slice(0, 120);
+  if (!texto.trim()) {
+    return res.json({ desde: rango.desde, hasta: rango.hasta, sugerencias: await sugerenciasCampanas({ empresaId: req.empresaId, ini, fin }) });
+  }
+  const { where, params } = await alcanceSQL(req.user, req.empresaId, 'n', 5);
+  try {
+    const negociaciones = await negociacionesDeCampana({ empresaId: req.empresaId, texto, ini, fin, where, params });
+    res.json({ desde: rango.desde, hasta: rango.hasta, texto, negociaciones });
+  } catch (e) { if (e.status) return res.status(e.status).json({ error: e.message }); throw e; }
 });
 
 r.get('/reportes', requiere(), async (req, res) => {
