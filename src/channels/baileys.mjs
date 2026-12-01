@@ -67,7 +67,12 @@ export async function iniciar(canal) {
 
   const id = canal.id;
   let S = sesiones.get(id);
-  if (S && (S.arrancando || S.estado === 'conectado' || S.estado === 'pendiente' ||
+  // Un arranque trabado (más de 90 s sin QR ni conexión) no debe bloquear para siempre el botón Conectar.
+  const trabado = S && (S.arrancando || S.estado === 'conectando') && Date.now() - (S.iniciadoEn || 0) >= 90000;
+  if (trabado) { console.warn(`[wa:${canal.nombre}] arranque anterior sin respuesta; se reintenta`); S.arrancando = false; if (S.reintentoTimer) { clearTimeout(S.reintentoTimer); S.reintentoTimer = null; } }
+  // Un QR vencido (WhatsApp lo renueva cada ~20 s mientras el socket vive) tampoco bloquea.
+  const qrVencido = S?.estado === 'pendiente' && Date.now() - (S.qrEn || 0) > 75000;
+  if (S && !trabado && !qrVencido && (S.arrancando || S.estado === 'conectado' || S.estado === 'pendiente' ||
     (S.estado === 'conectando' && Date.now() - (S.iniciadoEn || 0) < 90000))) return estadoSesion(id);
   // No lanzar un segundo socket mientras ya se espera una reconexión programada.
   if (S?.reintentoTimer) return estadoSesion(id);
@@ -86,7 +91,12 @@ export async function iniciar(canal) {
     const carpeta = join(AUTH_DIR, String(id));
     const { state, saveCreds } = await mod.useMultiFileAuthState(carpeta);
     let version;
-    try { ({ version } = await mod.fetchLatestBaileysVersion()); } catch (e) { version = undefined; }
+    // Consultar la versión vigente sin quedar colgado si GitHub no responde (axios no trae tiempo límite).
+    try {
+      ({ version } = await Promise.race([mod.fetchLatestBaileysVersion({ timeout: 8000 }),
+        new Promise((_, no) => setTimeout(() => no(new Error('tiempo agotado')), 9000))]));
+    } catch (e) { version = undefined; console.warn(`[wa:${canal.nombre}] versión de WhatsApp Web no consultada (${e.message}); se usa la incluida`); }
+    console.log(`[wa:${canal.nombre}] iniciando conexión${version ? ' · versión ' + version.join('.') : ''}`);
 
     const sock = crearSocket(mod, {
       ...(version ? { version } : {}),
@@ -203,7 +213,8 @@ export async function iniciar(canal) {
         if (qr) {
           const qrImagen = await QRCode.toDataURL(qr, { margin: 1, width: 460, errorCorrectionLevel: 'M' });
           if (S.sock !== sock || ['conectado','reconectando','desconectado'].includes(S.estado)) return;
-          S.qr = qrImagen;
+          if (S.estado !== 'pendiente') console.log(`[wa:${canal.nombre}] QR listo para escanear`);
+          S.qr = qrImagen; S.qrEn = Date.now();
           S.estado = 'pendiente';
           await actualizar(id, 'pendiente', '');
           emitir(canal.empresa_id, 'canal:qr', { canalId: id, qr: S.qr });
