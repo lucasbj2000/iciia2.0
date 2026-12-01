@@ -6,7 +6,7 @@ import QRCode from 'qrcode';
 import { contactosDeBaileys, textoContactos } from '../contactos-compartidos-impar.mjs';
 import { contenidoBaileys } from '../contenido-whatsapp-impar.mjs';
 import { hkdfSync, createDecipheriv } from 'node:crypto';
-import { existsSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, readFileSync, renameSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { q } from '../db.mjs';
@@ -244,10 +244,16 @@ export async function iniciar(canal) {
               iniciar(canal).catch(e => console.error(`[wa:${canal.nombre}] reintento:`,e.message));
             },espera);
           } else {
-            // 401 implica que WhatsApp invalidó el enlace. No intentar reuso
-            // automático, pero conservar el material Signal para diagnóstico
-            // y respaldo. Borrar auth/ sin autorización sería irreversible.
-            console.error('[wa] WhatsApp invalidó el dispositivo vinculado; credenciales conservadas, requiere revisión del administrador.');
+            // 401 implica que WhatsApp invalidó el enlace. Con esas credenciales el
+            // socket nunca vuelve a mostrar un QR, así que se apartan (renombradas, no
+            // borradas: quedan como respaldo) y el próximo «Conectar» genera un QR nuevo.
+            let apartada = '';
+            try {
+              const carpetaAuth = join(AUTH_DIR, String(id));
+              if (existsSync(carpetaAuth)) { apartada = `${carpetaAuth}.invalidada-${Date.now()}`; renameSync(carpetaAuth, apartada); }
+            } catch (e) { apartada = ''; console.warn('[wa] No se pudo apartar la sesión invalidada:', e.message); }
+            sesiones.delete(id);
+            console.error(`[wa] WhatsApp invalidó el dispositivo vinculado; ${apartada ? 'sesión apartada como respaldo, el próximo Conectar genera un QR nuevo' : 'credenciales conservadas'}.`);
             await avisar(canal,'desvinculada');
           }
         }
