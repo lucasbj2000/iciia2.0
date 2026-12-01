@@ -1,50 +1,52 @@
-/* IMPAR · Temporada navideña: «imprenta navideña».
-   Árbol de papel plegado que se arma solo, confeti de perforadora, banderines de papel,
-   tira de impresora con el saludo, esquineros de corte en rojo y verde y lluvia de confeti al ganar.
+/* IMPAR · Temporada navideña.
+   - Ingreso: copos de nieve de papel y el árbol de papel plegado.
+   - Dentro del CRM, un único cambio: al entrar, el logo del menú se vuelve navideño
+     (nieve que se acumula sobre las letras, gorro sobre la «I» y ramita de acebo).
+     La animación se ve una vez por sesión; después el logo queda decorado.
    Activa del 1 de diciembre al 6 de enero. Se apaga en Administración → Funciones ON/OFF
    («Decoración navideña»). Sin movimiento si «Efectos visuales» está apagado o el equipo pide menos movimiento. */
 import { $, $$, S } from './core.js';
 
 const CLAVE = 'impar-navidad';
-const COLORES = ['#73BC45', '#D9413A', '#F2C14E', '#FFFFFF', '#3D7A1F'];
+const VISTO = 'impar-logo-navidad-visto';
 
 function hoyAsuncion(fecha = new Date()) {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(fecha);
   const v = t => Number(p.find(x => x.type === t).value);
-  return { y: v('year'), m: v('month'), d: v('day') };
+  return { m: v('month'), d: v('day') };
 }
 export function enTemporada(fecha = new Date()) {
   const { m, d } = hoyAsuncion(fecha);
   return m === 12 || (m === 1 && d <= 6);
 }
-export function cuentaRegresiva(fecha = new Date()) {
-  const { y, m, d } = hoyAsuncion(fecha);
-  const hoy = Date.UTC(y, m - 1, d);
-  const dias = (mm, dd, yy = y) => Math.round((Date.UTC(yy, mm - 1, dd) - hoy) / 86400000);
-  if (m === 12 && d < 24) return `Faltan ${dias(12, 25)} días para Navidad`;
-  if (m === 12 && d === 24) return 'Mañana es Navidad';
-  if (m === 12 && d === 25) return '¡Feliz Navidad!';
-  if (m === 12 && d === 31) return 'Mañana empieza el año nuevo';
-  if (m === 12) return `Faltan ${dias(1, 1, y + 1)} días para el año nuevo`;
-  if (m === 1 && d === 1) return '¡Feliz año nuevo!';
-  return `¡Feliz ${y}!`;
-}
 
 const activa = () => {
-  if (new URLSearchParams(location.search).has('navidad')) return true; // vista previa
   if (!enTemporada()) return false;
   if (S.empresa) return S.empresa.flags?.navidad !== false;
   try { return localStorage.getItem(CLAVE) !== '0'; } catch { return true; }
 };
-const quieto = () => document.body.classList.contains('fx-off') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const azar = (a, b) => a + Math.random() * (b - a);
 
 /* ---------- piezas ---------- */
-/** Árbol de papel plegado: cuatro pisos que se despliegan de abajo hacia arriba y una estrella con marca de registro. */
-export function arbol(cls = '') {
+const BRAZO = 'M0 0V-42M0-17L-11-28M0-17L11-28M0-30L-7-38M0-30L7-38';
+const copo = () => `<svg class="nv-copo-svg" viewBox="-50 -50 100 100" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">${
+  [0, 60, 120, 180, 240, 300].map(r => `<path transform="rotate(${r})" d="${BRAZO}"/>`).join('')}</g><circle r="7" fill="currentColor"/></svg>`;
+
+/** Copos que caen sobre el ingreso. Con menos movimiento quedan quietos y repartidos. */
+function nieve(cantidad) {
+  let h = '';
+  for (let i = 0; i < cantidad; i++) {
+    const d = azar(11, 22);
+    h += `<span class="nv-copo" style="--x:${azar(0, 100).toFixed(1)}%;--y:${azar(0, 100).toFixed(1)}%;--t:${Math.round(azar(9, 24))}px;--d:${d.toFixed(1)}s;--r:${(-d * Math.random()).toFixed(1)}s;--o:${azar(.35, .85).toFixed(2)};--g:${Math.round(azar(0, 360))}deg;--a:${Math.round(azar(14, 40))}px">${copo()}</span>`;
+  }
+  return `<div class="nv-nieve" aria-hidden="true">${h}</div>`;
+}
+
+/** Árbol de papel plegado: cuatro pisos que se despliegan y una estrella con marca de registro. */
+function arbol() {
   const pisos = [[30, 90, 40], [62, 136, 58], [104, 186, 76], [150, 234, 94]];
   const bolas = [[84, 80, 'r'], [116, 122, 'o'], [72, 166, 'o'], [128, 172, 'r'], [100, 150, 'b'], [60, 222, 'r'], [140, 216, 'b'], [100, 204, 'o']];
-  return `<svg class="nv-arbol ${cls}" viewBox="0 0 200 262" aria-hidden="true" focusable="false">
+  return `<svg class="nv-arbol" viewBox="0 0 200 262" aria-hidden="true" focusable="false">
     <rect class="nv-tronco" x="88" y="230" width="24" height="28" rx="3"/>
     ${pisos.reverse().map(([a, b, w], i) => `<g class="nv-piso" style="--i:${i}">
       <path class="nv-hoja-luz" d="M100 ${a}L${100 - w} ${b}H100Z"/><path class="nv-hoja-sombra" d="M100 ${a}L${100 + w} ${b}H100Z"/>
@@ -56,105 +58,77 @@ export function arbol(cls = '') {
   </svg>`;
 }
 
-function banderines() {
-  const xs = [10, 38, 66, 94, 122, 150, 178, 206];
-  const col = ['v', 'r', 'b', 'o'];
-  const y = x => { const t = x / 220; return 4 + 30 * t * (1 - t); };
-  return `<svg class="nv-banderines" viewBox="0 0 220 44" aria-hidden="true" focusable="false">
-    <path class="nv-cordel" d="M0 4Q110 34 220 4"/>
-    ${xs.map((x, i) => `<path class="nv-bandera nv-${col[i % 4]}" style="--i:${i}" d="M${x - 10} ${y(x - 10)}L${x + 10} ${y(x + 10)}L${x} ${y(x) + 22}Z"/>`).join('')}
+/* Nieve sobre cada letra del logo (coordenadas de la imagen, 678 × 302). */
+const NIEVE_LETRAS = [
+  'M6 22C6 4 18 0 34 0s30 4 30 20c0 9-5 9-7 4-2-5-5 9-10 4-3-4-8-1-12-2-6 0-6 10-12 5-4-3-7 4-10-1-3-3-7 0-7-8Z',
+  'M80 20C80 4 92 0 106 0h30c10 0 16 4 21 12 5-8 11-12 21-12h36c14 0 30 4 30 20 0 8-5 9-8 4-3-5-6 10-12 4-4-4-9 0-14-2-7-2-9 12-16 4-5-6-11 1-16-2-8-5-12 9-19 3-5-4-9 2-14-1-8-5-10 10-18 2-4-4-9 3-13-1-5-4-8 3-8-9Z',
+  'M266 20c0-14 10-20 26-20h52c32 0 50 8 54 22 1 7-5 8-8 4-4-5-8 8-15 3-5-4-10 1-16-1-8-3-10 11-18 3-5-5-10 2-15-1-7-4-11 9-18 2-4-4-9 2-13-1-6-5-8 4-11-1-3-4-6 0-8-3Z',
+  'M440 22c6-14 16-22 34-22h6c18 0 28 8 34 22 2 6-4 8-7 4-4-5-7 7-13 3-5-4-9 2-14 0-7-2-10 9-17 2-4-4-9 1-13-1-6-3-9 4-10-8Z',
+  'M556 20c0-14 10-20 26-20h40c28 0 46 8 50 20 2 7-4 8-7 4-4-5-8 8-14 3-5-4-10 1-15-1-8-3-10 10-18 2-5-5-10 2-15-1-7-4-11 8-17 1-4-4-8 1-11-2-4-4-8 1-11-6Z'
+];
+
+function logoNavidad() {
+  return `<svg class="nv-logo" viewBox="0 0 678 302" aria-hidden="true" focusable="false">
+    <g class="nv-logo-nieve">${NIEVE_LETRAS.map((d, i) => `<path class="nv-gorrito" style="--i:${i}" d="${d}"/>`).join('')}</g>
+    <g transform="translate(118 196)"><g class="nv-logo-acebo">
+      <path class="nv-hoja-acebo" d="M0 0c10-14 26-20 42-16-6 4-4 10 2 12-8 4-8 10-2 14-16 4-34-2-42-10Z"/>
+      <path class="nv-hoja-acebo" transform="scale(-1 1) rotate(28)" d="M0 0c10-14 26-20 42-16-6 4-4 10 2 12-8 4-8 10-2 14-16 4-34-2-42-10Z"/>
+      <circle class="nv-baya" cx="-2" cy="-8" r="8"/><circle class="nv-baya" cx="10" cy="-14" r="7"/><circle class="nv-baya" cx="4" cy="4" r="7"/>
+    </g></g>
+    <g transform="translate(-8 -80) scale(1.28) rotate(-12 50 60)"><g class="nv-logo-gorro">
+      <path class="nv-gorro-rojo" d="M10 74C18 30 44 6 82 4c22 0 38 12 46 30-14-8-26-6-34 4-10 12-12 26-10 38Z"/>
+      <path class="nv-gorro-sombra" d="M84 76c-2-12 0-26 10-38 8-10 20-12 34-4 4 10 2 18-6 22-14-4-26 4-30 20Z"/>
+      <rect class="nv-gorro-piel" x="0" y="66" width="104" height="26" rx="13"/>
+      <circle class="nv-gorro-pompon" cx="128" cy="40" r="15"/>
+    </g></g>
+    <g class="nv-logo-brillos">${[[300, -14, 0], [520, -10, 1], [650, 60, 2], [40, 190, 3]].map(([x, y, i]) =>
+      `<g transform="translate(${x} ${y})"><path class="nv-brillo" style="--i:${i}" d="M0-12L3-3 12 0 3 3 0 12-3 3-12 0-3-3Z"/></g>`).join('')}</g>
   </svg>`;
-}
-
-function adornosColgantes() {
-  return `<div class="nv-colgantes" aria-hidden="true">${[['18%', 120, 'r'], ['46%', 190, 'v'], ['74%', 90, 'o']].map(([x, largo, c], i) =>
-    `<span class="nv-colgante nv-${c}" style="--x:${x};--l:${largo}px;--i:${i}"><i></i></span>`).join('')}</div>`;
-}
-
-/** Confeti de perforadora que cae. Con menos movimiento queda quieto y repartido. */
-function confeti(cantidad, { min = 5, max = 10 } = {}) {
-  let h = '';
-  for (let i = 0; i < cantidad; i++) {
-    const c = COLORES[i % COLORES.length], t = Math.round(azar(min, max)), d = azar(9, 18);
-    h += `<span class="nv-punto" style="--x:${azar(0, 100).toFixed(1)}%;--y:${azar(0, 100).toFixed(1)}%;--t:${t}px;--c:${c};--d:${d.toFixed(1)}s;--r:${(-d * Math.random()).toFixed(1)}s;--s:${azar(2.4, 4.2).toFixed(1)}s;--a:${Math.round(azar(10, 34))}px"><i></i></span>`;
-  }
-  return `<div class="nv-confeti" aria-hidden="true">${h}</div>`;
-}
-
-const tira = txt => `<div class="nv-tira" aria-hidden="true"><div class="nv-tira-mov">${`<span>${txt}</span>`.repeat(4)}</div></div>`;
-
-/** Ráfaga de confeti de papel desde un punto (ventas ganadas y botones principales). */
-export function rafaga(x, y, { piezas = 38, fuerza = 1 } = {}) {
-  if (!activa() || quieto()) return;
-  const capa = document.createElement('div'); capa.className = 'nv-rafaga'; capa.setAttribute('aria-hidden', 'true');
-  document.body.append(capa);
-  let vivos = piezas;
-  for (let i = 0; i < piezas; i++) {
-    const p = document.createElement('i');
-    const ancho = azar(5, 10) * (fuerza < 1 ? .7 : 1);
-    p.style.cssText = `left:${x}px;top:${y}px;width:${ancho}px;height:${Math.random() < .5 ? ancho : ancho * .45}px;background:${COLORES[i % COLORES.length]};border-radius:${Math.random() < .45 ? '50%' : '1px'}`;
-    capa.append(p);
-    const ang = azar(-Math.PI, 0) + azar(-.35, .35), v = azar(90, 230) * fuerza;
-    const dx = Math.cos(ang) * v, dy = Math.sin(ang) * v, giro = azar(-540, 540);
-    p.animate([
-      { transform: 'translate(-50%,-50%) rotate(0)', opacity: 1 },
-      { transform: `translate(calc(-50% + ${dx * .7}px), calc(-50% + ${dy * .7}px)) rotate(${giro * .5}deg)`, opacity: 1, offset: .45 },
-      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + 160 * fuerza}px)) rotate(${giro}deg)`, opacity: 0 }
-    ], { duration: azar(900, 1500), easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => { p.remove(); if (--vivos === 0) capa.remove(); };
-  }
 }
 
 /* ---------- aplicar ---------- */
 function adornarLogin() {
   const login = $('#login');
-  if (login && !login.querySelector('.nv-login')) {
-    login.insertAdjacentHTML('afterbegin', `<div class="nv-login" aria-hidden="true">${confeti(34)}${adornosColgantes()}${arbol('nv-arbol-login')}</div>`);
-  }
-  const tarjeta = $('#login .lc-tarjeta');
-  if (tarjeta && !tarjeta.querySelector('.nv-tira')) {
-    tarjeta.insertAdjacentHTML('afterbegin', tira('¡Felices fiestas! ✦ IMPAR, expertos en papel ✦ Gracias por acompañarnos este año ✦'));
-  }
+  if (login && !login.querySelector('.nv-login')) login.insertAdjacentHTML('afterbegin', `<div class="nv-login" aria-hidden="true">${nieve(38)}${arbol()}</div>`);
 }
 
-function adornarMenu() {
-  const brand = $('#app > aside .brand');
-  if (brand && !$('#app > aside .nv-banderines-caja')) brand.insertAdjacentHTML('afterend', `<div class="nv-banderines-caja" aria-hidden="true">${banderines()}</div>`);
-}
-
-/** Inicio: tira que sale de la impresora con el saludo y la cuenta regresiva, y confeti de fondo. */
-export function adornarInicio(raiz = document) {
-  if (!activa()) return;
-  const sec = raiz.querySelector('.section.inicio');
-  const cab = sec?.querySelector('.inicio-cab');
-  if (!cab || sec.querySelector('.nv-impresora')) return;
-  cab.insertAdjacentHTML('afterend', `<div class="nv-impresora" aria-hidden="true"><span class="nv-ranura"></span>
-    <div class="nv-hoja-impresa"><span class="nv-arrastre"></span>${arbol('nv-arbol-mini')}
-      <p><b>Felices fiestas te desea IMPAR</b><span>${cuentaRegresiva()}</span></p><span class="nv-arrastre"></span></div></div>`);
-  sec.insertAdjacentHTML('afterbegin', `<div class="nv-fondo-inicio" aria-hidden="true">${confeti(16, { min: 4, max: 8 })}</div>`);
-}
-
-let escuchando = false;
-function escuchar() {
-  if (escuchando) return; escuchando = true;
-  // Venta ganada: lluvia de confeti desde la tarjeta.
-  window.addEventListener('impar:ganado', e => {
-    const r = e.detail?.el?.getBoundingClientRect?.();
-    if (r) { rafaga(r.left + r.width / 2, r.top + 24, { piezas: 60, fuerza: 1.25 }); setTimeout(() => rafaga(r.left + r.width / 2, r.top + 24, { piezas: 30 }), 260); }
-  });
-  // Botones principales: un pequeño estallido de papel al tocarlos.
-  document.addEventListener('pointerdown', e => {
-    const b = e.target.closest?.('.btn:not(.ghost):not(.sm):not([disabled])');
-    if (b && document.documentElement.classList.contains('nv-navidad')) rafaga(e.clientX, e.clientY, { piezas: 10, fuerza: .45 });
-  }, { passive: true });
+/** Logo del menú: se transforma una vez por sesión y después queda navideño. */
+function adornarLogo() {
+  const logo = $('#app > aside .brand .logo-impar');
+  if (!logo || logo.querySelector('.nv-logo')) return;
+  let visto = false;
+  try { visto = sessionStorage.getItem(VISTO) === '1'; sessionStorage.setItem(VISTO, '1'); } catch { /* sin almacenamiento */ }
+  logo.insertAdjacentHTML('beforeend', logoNavidad());
+  logo.classList.add('nv-logo-caja');
+  if (visto) { logo.classList.add('nv-logo-listo'); return; }
+  // Torbellino de copos alrededor mientras se arma.
+  logo.insertAdjacentHTML('beforeend', `<span class="nv-torbellino" aria-hidden="true">${Array.from({ length: 9 }, (_, i) =>
+    `<i style="--i:${i};--x:${Math.round(azar(-10, 110))}%;--t:${Math.round(azar(7, 13))}px">${copo()}</i>`).join('')}</span>`);
+  // Espera a que el CRM termine de aparecer, para que la transformación se vea entera.
+  const t0 = Date.now();
+  const visible = () => {
+    const app = $('#app'), r = logo.getBoundingClientRect();
+    return app && !app.classList.contains('hidden') && r.width > 0 && Number(getComputedStyle(app).opacity) > .98;
+  };
+  const empezar = () => {
+    if (!visible() && Date.now() - t0 < 6000) return setTimeout(empezar, 120);
+    setTimeout(() => {
+      logo.classList.add('nv-logo-anima');
+      setTimeout(() => { logo.querySelector('.nv-torbellino')?.remove(); logo.classList.replace('nv-logo-anima', 'nv-logo-listo'); }, 4200);
+    }, 350);
+  };
+  empezar();
 }
 
 export function aplicarNavidad() {
   const on = activa();
   if (S.empresa) { try { localStorage.setItem(CLAVE, S.empresa.flags?.navidad === false ? '0' : '1'); } catch { /* sin almacenamiento */ } }
   document.documentElement.classList.toggle('nv-navidad', on);
-  if (!on) { $$('.nv-login,.nv-tira,.nv-banderines-caja,.nv-impresora,.nv-fondo-inicio').forEach(e => e.remove()); return; }
+  if (!on) {
+    $$('.nv-login,.nv-logo,.nv-torbellino').forEach(e => e.remove());
+    $$('.nv-logo-caja').forEach(e => e.classList.remove('nv-logo-caja', 'nv-logo-anima', 'nv-logo-listo'));
+    return;
+  }
   adornarLogin();
-  adornarMenu();
-  adornarInicio();
-  escuchar();
+  if (S.usuario) adornarLogo();
 }
