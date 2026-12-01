@@ -1,0 +1,128 @@
+/* IMPAR · Temporada navideña — «imprenta navideña».
+   Solo con html.nv-navidad (1 dic – 6 ene; apagable en Funciones ON/OFF).
+   Verde IMPAR como protagonista; rojo acebo y dorado solo en detalles. */
+.nv-navidad{
+  --nv-verde:#73BC45; --nv-verde-hondo:#3D7A1F; --nv-verde-luz:#9AD46F; --nv-rojo:#D9413A; --nv-oro:#F2C14E; --nv-kraft:#B98B52;
+}
+
+/* ---------- árbol de papel plegado ---------- */
+.nv-arbol{display:block;overflow:visible}
+.nv-arbol .nv-tronco{fill:var(--nv-kraft)}
+.nv-arbol .nv-hoja-luz{fill:var(--nv-verde-luz)}
+.nv-arbol .nv-hoja-sombra{fill:var(--nv-verde)}
+.nv-arbol .nv-piso:nth-child(odd) .nv-hoja-luz{fill:var(--nv-verde)}
+.nv-arbol .nv-piso:nth-child(odd) .nv-hoja-sombra{fill:var(--nv-verde-hondo)}
+.nv-arbol .nv-pliegue{fill:none;stroke:#ffffff55;stroke-width:1.2}
+.nv-arbol .nv-guirnalda-arbol{fill:none;stroke:var(--nv-oro);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:4 5}
+.nv-arbol .nv-bolita{stroke:#00000022;stroke-width:1}
+.nv-arbol .nv-r{fill:var(--nv-rojo)} .nv-arbol .nv-o{fill:var(--nv-oro)} .nv-arbol .nv-b{fill:#fff}
+.nv-arbol .nv-registro{fill:none;stroke:var(--nv-verde-hondo);stroke-width:1.2;opacity:.45}
+.nv-arbol .nv-punta{fill:var(--nv-oro);stroke:#b98a14;stroke-width:1}
+.nv-arbol .nv-piso,.nv-arbol .nv-bolita,.nv-arbol .nv-estrella{transform-box:fill-box}
+.nv-arbol .nv-piso{transform-origin:50% 100%;animation:nv-armar .7s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--i) * .17s + .25s)}
+.nv-arbol .nv-bolita{transform-origin:50% 50%;animation:nv-pop .4s cubic-bezier(.3,1.8,.5,1) both;animation-delay:calc(1.05s + var(--i) * .07s)}
+.nv-arbol .nv-guirnalda-arbol{animation:nv-aparecer .6s ease-out 1s both}
+.nv-arbol .nv-estrella{transform-origin:50% 50%;animation:nv-estrella .7s cubic-bezier(.3,1.7,.5,1) 1.15s both,nv-brillar 2.8s ease-in-out 2s infinite}
+@keyframes nv-armar{from{transform:scaleY(0) skewX(-6deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes nv-pop{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes nv-aparecer{from{opacity:0}to{opacity:1}}
+@keyframes nv-estrella{from{transform:scale(0) rotate(-120deg)}to{transform:none}}
+@keyframes nv-brillar{0%,100%{transform:none;filter:none}50%{transform:scale(1.12) rotate(8deg);filter:drop-shadow(0 0 6px #f2c14eaa)}}
+
+/* ---------- confeti de perforadora ---------- */
+.nv-confeti{position:absolute;inset:0;overflow:hidden;pointer-events:none;--h:105vh}
+.nv-punto{position:absolute;left:var(--x);top:-16px;animation:nv-cae var(--d) linear var(--r) infinite}
+.nv-punto i{display:block;width:var(--t);height:var(--t);border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #0000000f,0 1px 1px #0000001a;
+  animation:nv-vaiven var(--s) ease-in-out infinite alternate}
+@keyframes nv-cae{from{transform:translateY(0)}to{transform:translateY(var(--h))}}
+@keyframes nv-vaiven{from{transform:translateX(calc(var(--a) * -1)) rotateX(0)}to{transform:translateX(var(--a)) rotateX(70deg)}}
+
+/* ---------- ingreso ---------- */
+.nv-login{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.nv-navidad #login > :not(.nv-login){position:relative;z-index:1}
+.nv-arbol-login{position:absolute;left:max(3vw,calc(50% - 600px));bottom:5vh;width:clamp(170px,19vw,270px);height:auto;filter:drop-shadow(0 18px 22px #2a4a1a2e)}
+.nv-colgantes{position:absolute;right:max(2vw,calc(50% - 640px));top:0;width:min(380px,34vw);height:280px}
+.nv-colgante{position:absolute;left:var(--x);top:0;width:2px;height:var(--l);background:linear-gradient(#8f948a,#b8bcb2);transform-origin:50% 0;
+  animation:nv-pendulo 3.4s ease-in-out infinite alternate;animation-delay:calc(var(--i) * -1.1s)}
+.nv-colgante i{position:absolute;left:50%;bottom:-40px;width:42px;height:42px;margin-left:-21px;border-radius:50%;
+  background:radial-gradient(circle at 34% 30%,#ffffffa0 0 5px,transparent 13px),var(--cc);box-shadow:0 10px 18px #0000002a}
+.nv-colgante i::before{content:"";position:absolute;left:50%;top:-6px;width:12px;height:8px;margin-left:-6px;border-radius:2px;background:#cbb27a}
+.nv-colgante i::after{content:"";position:absolute;inset:-9px;pointer-events:none;--m:var(--nv-verde-hondo);--l:7px;--g:1.3px;opacity:.55;
+  background:linear-gradient(var(--m),var(--m)) left top/var(--l) var(--g) no-repeat,linear-gradient(var(--m),var(--m)) left top/var(--g) var(--l) no-repeat,
+    linear-gradient(var(--m),var(--m)) right top/var(--l) var(--g) no-repeat,linear-gradient(var(--m),var(--m)) right top/var(--g) var(--l) no-repeat,
+    linear-gradient(var(--m),var(--m)) left bottom/var(--l) var(--g) no-repeat,linear-gradient(var(--m),var(--m)) left bottom/var(--g) var(--l) no-repeat,
+    linear-gradient(var(--m),var(--m)) right bottom/var(--l) var(--g) no-repeat,linear-gradient(var(--m),var(--m)) right bottom/var(--g) var(--l) no-repeat}
+.nv-colgante.nv-r{--cc:var(--nv-rojo)} .nv-colgante.nv-v{--cc:var(--nv-verde)} .nv-colgante.nv-o{--cc:var(--nv-oro)}
+@keyframes nv-pendulo{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+
+/* Tira de papel con bordes de tijera zigzag sobre la tarjeta de ingreso. */
+.nv-navidad #login .lc-tarjeta{position:relative;padding-top:max(var(--nv-pt,0px),40px)}
+.nv-tira{position:absolute;top:-11px;left:22px;right:22px;height:30px;overflow:hidden;transform:rotate(-1.4deg);
+  background:var(--nv-verde);color:#fff;font-size:12.5px;font-weight:800;letter-spacing:.01em;display:flex;align-items:center;
+  -webkit-mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/10px 51% repeat-x,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/10px 51% repeat-x;
+  mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/10px 51% repeat-x,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/10px 51% repeat-x;
+  filter:drop-shadow(0 4px 6px #2a4a1a33)}
+.nv-tira-mov{display:flex;width:max-content;animation:nv-desliza 26s linear infinite}
+.nv-tira-mov span{padding:0 18px;white-space:nowrap}
+@keyframes nv-desliza{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* ---------- menú lateral: banderines de papel ---------- */
+.nv-banderines-caja{margin:-4px 12px 6px;pointer-events:none}
+.nv-banderines{display:block;width:100%;height:auto;overflow:visible}
+.nv-banderines .nv-cordel{fill:none;stroke:#8f948a;stroke-width:1.2}
+.nv-bandera{transform-box:fill-box;transform-origin:50% 0;stroke:#00000014;stroke-width:1;animation:nv-flamear 2.6s ease-in-out infinite alternate;animation-delay:calc(var(--i) * -.4s)}
+.nv-bandera.nv-v{fill:var(--nv-verde)} .nv-bandera.nv-r{fill:var(--nv-rojo)} .nv-bandera.nv-b{fill:#fff} .nv-bandera.nv-o{fill:var(--nv-oro)}
+@keyframes nv-flamear{from{transform:rotate(-6deg) skewX(-3deg)}to{transform:rotate(6deg) skewX(3deg)}}
+
+/* ---------- inicio: tira que sale de la impresora ---------- */
+.nv-navidad .section.inicio{position:relative}
+.nv-navidad .section.inicio > :not(.nv-fondo-inicio){position:relative;z-index:1}
+.nv-fondo-inicio{position:absolute;inset:-20px 0 0;z-index:0;pointer-events:none;overflow:hidden;opacity:.55}
+.nv-fondo-inicio .nv-confeti{--h:1100px}
+.nv-impresora{position:relative;margin:2px 0 16px;overflow:hidden;padding-bottom:6px}
+.nv-ranura{position:relative;z-index:2;display:block;height:10px;border-radius:6px;background:linear-gradient(#3a4636,#20281d);box-shadow:inset 0 2px 3px #0008,0 1px 0 #ffffffa0}
+.nv-hoja-impresa{position:relative;z-index:1;margin:-5px 16px 0;display:grid;grid-template-columns:22px auto minmax(0,1fr) 22px;align-items:center;gap:14px;
+  padding:12px 0 12px;background:var(--surface,#fff);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;box-shadow:0 10px 22px #2a4a1a1f;
+  animation:nv-imprimir 1.5s cubic-bezier(.25,.9,.3,1) .2s both}
+.nv-arrastre{align-self:stretch;margin:-12px 0;background:radial-gradient(circle,var(--bg) 0 3.3px,transparent 3.8px) 50% 6px/22px 18px repeat-y}
+.nv-arrastre:first-child{border-right:1px dashed var(--line)} .nv-arrastre:last-child{border-left:1px dashed var(--line)}
+.nv-arbol-mini{width:40px;height:52px}
+.nv-arbol-mini .nv-piso{animation-delay:calc(var(--i) * .12s + 1.3s)}
+.nv-arbol-mini .nv-bolita{animation-delay:calc(1.9s + var(--i) * .05s)}
+.nv-arbol-mini .nv-guirnalda-arbol{animation-delay:1.9s}
+.nv-arbol-mini .nv-estrella{animation-delay:2s,3s}
+.nv-arbol-mini .nv-registro{display:none}
+.nv-hoja-impresa p{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}
+.nv-hoja-impresa b{font-size:17px;font-weight:800;color:var(--verde-texto,#3D7A1F);letter-spacing:-.01em}
+.nv-hoja-impresa p span{padding:3px 11px;border-radius:999px;background:#F2C14E33;color:#7a5600;font-size:13px;font-weight:700;white-space:nowrap}
+[data-tema="oscuro"] .nv-hoja-impresa p span{color:#F6D27A}
+@keyframes nv-imprimir{0%{transform:translateY(-102%)}55%{transform:translateY(-30%)}100%{transform:none}}
+
+/* Esquineros de corte navideños: rojo y verde alternados. */
+.nv-navidad .pliego:nth-of-type(odd)::before{--m:var(--nv-rojo)}
+.nv-navidad .pliego:nth-of-type(even)::before{--m:var(--nv-verde)}
+
+/* ---------- ráfaga de confeti ---------- */
+.nv-rafaga{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden}
+.nv-rafaga i{position:absolute;display:block;box-shadow:0 0 0 1px #0000000d}
+
+/* ---------- celular ---------- */
+@media(max-width:820px){
+  .nv-arbol-login{display:none}
+  .nv-colgantes{width:220px;height:190px;right:0}
+  .nv-colgante{--l:70px!important}
+  .nv-colgante i{width:30px;height:30px;margin-left:-15px;bottom:-30px}
+}
+@media(max-width:560px){
+  .nv-hoja-impresa{margin:-5px 8px 0;grid-template-columns:16px auto minmax(0,1fr) 16px;gap:10px}
+  .nv-hoja-impresa b{font-size:15px}
+  .nv-arrastre{background-size:16px 16px}
+}
+
+/* ---------- sin movimiento ---------- */
+@media(prefers-reduced-motion:reduce){
+  .nv-navidad *{animation:none!important}
+  .nv-punto{top:var(--y)}
+}
+.fx-off .nv-arbol *,.fx-off .nv-punto,.fx-off .nv-punto i,.fx-off .nv-colgante,.fx-off .nv-bandera,.fx-off .nv-tira-mov,.fx-off .nv-hoja-impresa{animation:none!important}
+.fx-off .nv-punto{top:var(--y)}

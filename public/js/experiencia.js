@@ -206,6 +206,7 @@ export function sellar(el) {
   const s = document.createElement('span'); s.className = 'sello'; s.textContent = 'GANADO';
   if (previo) previo.replaceWith(s);
   else (el.querySelector('.card-pie') || el).append(s);
+  window.dispatchEvent(new CustomEvent('impar:ganado', { detail: { el } }));
 }
 
 /* ================= Esqueleto del tablero ================= */
@@ -271,6 +272,7 @@ export async function vistaInicio() {
   $$('[data-in-neg]').forEach(b => b.onclick = () => abrirFicha(b.dataset.inNeg));
   if ($('#in-rep')) $('#in-rep').onclick = () => irA('rep');
   if (!reducido()) $$('.inicio-kpi b[data-n]').forEach(contar);
+  import('./navidad.js').then(m => m.adornarInicio(v)).catch(() => {});
 }
 const kpi = (t, v, sub, tono) => `<div class="inicio-kpi pliego ${tono}"><span>${t}</span><b ${typeof v === 'number' ? `data-n="${v}"` : ''}>${v}</b><small>${esc(sub)}</small></div>`;
 const fila = n => `<li><button type="button" data-in-neg="${n.id}"><span class="avatar sm">${esc(iniciales(nombreLegible(n.cliente) || '?'))}</span>
