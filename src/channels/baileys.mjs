@@ -90,19 +90,31 @@ export async function iniciar(canal) {
   try {
     const carpeta = join(AUTH_DIR, String(id));
     const { state, saveCreds } = await mod.useMultiFileAuthState(carpeta);
-    let version;
-    // Consultar la versión vigente sin quedar colgado si GitHub no responde (axios no trae tiempo límite).
-    try {
-      ({ version } = await Promise.race([mod.fetchLatestBaileysVersion({ timeout: 8000 }),
-        new Promise((_, no) => setTimeout(() => no(new Error('tiempo agotado')), 9000))]));
-    } catch (e) { version = undefined; console.warn(`[wa:${canal.nombre}] versión de WhatsApp Web no consultada (${e.message}); se usa la incluida`); }
-    console.log(`[wa:${canal.nombre}] iniciando conexión${version ? ' · versión ' + version.join('.') : ''}`);
+    // Versión de WhatsApp Web: WhatsApp rechaza con 405 las versiones viejas, y el archivo de
+    // versión de Baileys puede quedar atrasado. Orden: WA_WEB_VERSION (manual) → la que publica
+    // web.whatsapp.com → la de Baileys → la incluida. Cada consulta con tiempo límite.
+    const conLimite = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('tiempo agotado')), ms))]);
+    let version, origenVersion = 'incluida';
+    const manual = String(process.env.WA_WEB_VERSION || '').match(/^(\d+)\.(\d+)\.(\d+)$/);
+    if (manual) { version = manual.slice(1).map(Number); origenVersion = 'manual'; }
+    if (!version && mod.fetchLatestWaWebVersion) {
+      try { const r = await conLimite(mod.fetchLatestWaWebVersion({ timeout: 8000 }), 9000); if (r?.isLatest) { version = r.version; origenVersion = 'web.whatsapp.com'; } } catch {}
+    }
+    if (!version) {
+      try { const r = await conLimite(mod.fetchLatestBaileysVersion({ timeout: 8000 }), 9000); if (r?.isLatest) { version = r.version; origenVersion = 'Baileys'; } } catch {}
+    }
+    // Plataforma: WhatsApp rechaza (405) los vínculos nuevos que se presentan como «Web»;
+    // se presentan como escritorio de Mac (WA_PLATAFORMA=web vuelve al comportamiento anterior).
+    const comoWeb = String(process.env.WA_PLATAFORMA || '').toLowerCase() === 'web';
+    const plataformas = mod.proto?.ClientPayload?.UserAgent?.Platform;
+    if (plataformas && !comoWeb && plataformas.MACOS != null) plataformas.WEB = plataformas.MACOS;
+    console.log(`[wa:${canal.nombre}] iniciando conexión · versión ${version ? version.join('.') : 'incluida'} (${origenVersion}) · ${comoWeb ? 'web' : 'escritorio Mac'}`);
 
     const sock = crearSocket(mod, {
       ...(version ? { version } : {}),
       auth: state,
       printQRInTerminal: false,
-      browser: ['iciia2.0', 'Chrome', '1.0.0'],
+      browser: String(process.env.WA_PLATAFORMA || '').toLowerCase() === 'web' ? ['iciia2.0', 'Chrome', '1.0.0'] : (mod.Browsers?.macOS?.('Desktop') || ['Mac OS', 'Desktop', '14.4.1']),
       markOnlineOnConnect: false,
       syncFullHistory: false,
       generateHighQualityLinkPreview: false,
