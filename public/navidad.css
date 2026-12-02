@@ -1,173 +1,114 @@
-/* IMPAR · Temporada navideña (html.nv-navidad, 1 dic – 6 ene; apagable en Funciones ON/OFF).
-   Ingreso con copos y árbol de papel; dentro del CRM, solo el logo del menú se vuelve navideño. */
-.nv-navidad{--nv-verde:#73BC45; --nv-verde-hondo:#3D7A1F; --nv-verde-luz:#9AD46F; --nv-rojo:#D9413A; --nv-rojo-hondo:#A92B26; --nv-oro:#F2C14E; --nv-kraft:#B98B52}
+/* IMPAR · Navidad paraguaya (html.nv-navidad, 1 dic – 6 ene; apagable en Funciones ON/OFF).
+   Ingreso: patio de noche con estrella de papel, chipa, sopa paraguaya, ñandutí, árbol y pesebre.
+   Dentro del CRM: solo el gorro en el logo del menú. */
+.nv-navidad{--nv-rojo:#D6281F; --nv-rojo-hondo:#9E1A14; --nv-verde-hondo:#2F8A2C; --nv-oro:#F2C14E}
 
-/* ---------- ingreso: copos de nieve de papel ---------- */
-.nv-login{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-.nv-navidad #login > :not(.nv-login){position:relative;z-index:1}
-.nv-nieve{position:absolute;inset:0;overflow:hidden}
-.nv-copo-svg{display:block;width:100%;height:100%}
-.nv-copo{position:absolute;left:var(--x);top:-30px;width:var(--t);height:var(--t);opacity:var(--o);animation:nv-cae var(--d) linear var(--r) infinite}
-[data-tema="oscuro"] .nv-copo{color:#f2f6fa}
-.nv-copo .nv-copo-svg{animation:nv-giro calc(var(--d) * .6) linear infinite}
-@keyframes nv-cae{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(var(--a),52vh,0)}100%{transform:translate3d(0,106vh,0)}}
-@keyframes nv-giro{to{transform:rotate(360deg)}}
+/* ---------- escena del ingreso ---------- */
+.nv-escena{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:#3b2e3c}
+.nv-navidad #login > :not(.nv-escena){position:relative;z-index:1}
+.nv-escena-lienzo{position:absolute;left:50%;top:50%;width:max(100vw,calc(100vh * 2.116));height:max(100vh,calc(100vw * .4726));
+  transform:translate(-50%,-50%) scale(1.03);animation:nv-camara 48s ease-in-out infinite alternate}
+.nv-foto{position:absolute;inset:0;background:url(/assets/navidad/ingreso-navidad-py.webp?v=3) center/100% 100% no-repeat}
+@keyframes nv-camara{from{transform:translate(-50%,-50%) scale(1.03)}to{transform:translate(-50.8%,-50.4%) scale(1.09)}}
+.nv-velo{position:absolute;inset:0;background:radial-gradient(ellipse 60% 70% at 50% 42%,transparent 55%,#1a0f1a40 100%),linear-gradient(transparent 70%,#1a0f1a59)}
 
-/* Árbol de papel plegado */
-.nv-arbol{position:absolute;left:max(3vw,calc(50% - 600px));bottom:5vh;width:clamp(170px,19vw,260px);height:auto;overflow:visible;filter:drop-shadow(0 18px 22px #2a4a1a2e)}
-.nv-arbol .nv-tronco{fill:var(--nv-kraft)}
-.nv-arbol .nv-hoja-luz{fill:var(--nv-verde-luz)} .nv-arbol .nv-hoja-sombra{fill:var(--nv-verde)}
-.nv-arbol .nv-piso:nth-child(odd) .nv-hoja-luz{fill:var(--nv-verde)} .nv-arbol .nv-piso:nth-child(odd) .nv-hoja-sombra{fill:var(--nv-verde-hondo)}
-.nv-arbol .nv-pliegue{fill:none;stroke:#ffffff55;stroke-width:1.2}
-.nv-arbol .nv-guirnalda-arbol{fill:none;stroke:var(--nv-oro);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:4 5;animation:nv-aparece .6s ease-out 1s both}
-.nv-arbol .nv-bolita{stroke:#00000022;stroke-width:1}
-.nv-arbol .nv-r{fill:var(--nv-rojo)} .nv-arbol .nv-o{fill:var(--nv-oro)} .nv-arbol .nv-b{fill:#fff}
-.nv-arbol .nv-registro{fill:none;stroke:var(--nv-verde-hondo);stroke-width:1.2;opacity:.45}
-.nv-arbol .nv-punta{fill:var(--nv-oro);stroke:#b98a14;stroke-width:1}
-.nv-arbol .nv-piso,.nv-arbol .nv-bolita,.nv-arbol .nv-estrella{transform-box:fill-box}
-.nv-arbol .nv-piso{transform-origin:50% 100%;animation:nv-armar .7s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--i) * .17s + .25s)}
-.nv-arbol .nv-bolita{transform-origin:50% 50%;animation:nv-pop .4s cubic-bezier(.3,1.8,.5,1) both;animation-delay:calc(1.05s + var(--i) * .07s)}
-.nv-arbol .nv-estrella{transform-origin:50% 50%;animation:nv-estrella .7s cubic-bezier(.3,1.7,.5,1) 1.15s both,nv-titila 2.8s ease-in-out 2s infinite}
-@keyframes nv-armar{from{transform:scaleY(0) skewX(-6deg);opacity:0}to{transform:none;opacity:1}}
-@keyframes nv-pop{from{transform:scale(0)}to{transform:scale(1)}}
-@keyframes nv-aparece{from{opacity:0}to{opacity:1}}
-@keyframes nv-estrella{from{transform:scale(0) rotate(-120deg)}to{transform:none}}
-@keyframes nv-titila{0%,100%{transform:none;filter:none}50%{transform:scale(1.12) rotate(8deg);filter:drop-shadow(0 0 6px #f2c14eaa)}}
+/* La estrella de papel: halo que respira y rayos que giran despacio. */
+.nv-brillo-estrella,.nv-rayos-estrella{position:absolute;left:17.6%;top:23.6%;transform:translate(-50%,-50%);mix-blend-mode:screen;border-radius:50%}
+.nv-brillo-estrella{width:15%;aspect-ratio:1;background:radial-gradient(circle,#ffd99acc 0,#ffb85f55 30%,transparent 68%);animation:nv-respira 3.6s ease-in-out infinite}
+.nv-rayos-estrella{width:22%;aspect-ratio:1;opacity:.32;
+  background:repeating-conic-gradient(from 0deg,#ffe2a6 0 2.5deg,transparent 2.5deg 15deg);
+  -webkit-mask:radial-gradient(circle,#000 0,#0008 30%,transparent 66%);mask:radial-gradient(circle,#000 0,#0008 30%,transparent 66%);
+  animation:nv-gira 50s linear infinite,nv-respira 3.6s ease-in-out infinite}
+@keyframes nv-respira{0%,100%{opacity:.75;scale:.94}50%{opacity:1;scale:1.06}}
+@keyframes nv-gira{to{rotate:360deg}}
 
-/* ---------- logo navideño del menú: Navidad paraguaya ---------- */
+/* Faroles de la galería y luz del pesebre. */
+.nv-farol{position:absolute;left:var(--x);top:var(--y);width:4.6%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;mix-blend-mode:screen;
+  background:radial-gradient(circle,#ffd48acc 0,#ffad4a44 35%,transparent 70%);animation:nv-titilar-farol 4.2s ease-in-out infinite;animation-delay:calc(var(--i,0) * -1.7s)}
+.nv-pesebre{width:7%;animation-duration:2.6s}
+@keyframes nv-titilar-farol{0%,100%{opacity:.85}20%{opacity:.6}24%{opacity:1}55%{opacity:.75}60%{opacity:.95}}
+
+/* Lucecitas que titilan en el árbol y la guirnalda. */
+.nv-luz{position:absolute;left:var(--x);top:var(--y);width:9px;height:9px;margin:-4.5px;border-radius:50%;mix-blend-mode:screen;
+  background:radial-gradient(circle,#fff 0 22%,#ffe08a 40%,transparent 72%);box-shadow:0 0 12px 4px #ffcf6a66;
+  animation:nv-titila var(--d) ease-in-out infinite;animation-delay:calc(var(--i) * -.31s)}
+@keyframes nv-titila{0%,100%{opacity:1;scale:1}50%{opacity:.18;scale:.6}}
+
+/* Luciérnagas de noche de verano. */
+.nv-luciernaga{position:absolute;left:var(--x);top:var(--y);width:5px;height:5px;border-radius:50%;background:#f4ff9e;box-shadow:0 0 10px 3px #d8f25b99;
+  animation:nv-vuela var(--d) ease-in-out var(--r) infinite alternate,nv-parpadeo calc(var(--d) * .37) ease-in-out var(--r) infinite}
+@keyframes nv-vuela{from{transform:translate(0,0)}to{transform:translate(var(--dx),var(--dy))}}
+@keyframes nv-parpadeo{0%,100%{opacity:0}40%,60%{opacity:1}}
+
+/* ---------- tarjeta y textos del ingreso ---------- */
+.nv-navidad #login .lc-logo .logo-impar{width:min(290px,64vw)}
+.nv-navidad #login .lc-logo{position:relative;isolation:isolate;filter:drop-shadow(0 2px 2px #00000026)}
+.nv-navidad #login .lc-logo::before{content:"";position:absolute;inset:-34% -26%;z-index:-1;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 50%,#fffdf8e6 0,#fffaf0b3 38%,#fff6e840 60%,transparent 72%);animation:nv-respira 6s ease-in-out infinite}
+.nv-divisor{display:flex;align-items:center;justify-content:center;gap:10px;width:min(400px,86vw);margin:-6px auto 4px}
+.nv-divisor i{flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#2F8A2C);transform-origin:right;animation:nv-linea .9s cubic-bezier(.3,.8,.3,1) .5s both}
+.nv-divisor i:last-child{background:linear-gradient(270deg,transparent,#2F8A2C);transform-origin:left}
+.nv-divisor svg{width:52px;height:32px;flex:none;overflow:visible;animation:nv-pop .55s cubic-bezier(.3,1.8,.5,1) 1.2s both}
+.nv-acebo-hoja{fill:#2E7D32;stroke:#1B5E20;stroke-width:1.2}
+.nv-baya{fill:var(--nv-rojo);stroke:var(--nv-rojo-hondo);stroke-width:1.2}
+@keyframes nv-linea{from{transform:scaleX(0)}to{transform:none}}
+@keyframes nv-pop{from{transform:scale(0) rotate(-30deg)}to{transform:none}}
+
+.nv-navidad #login .lc-tarjeta{border:0;border-radius:20px;box-shadow:0 30px 70px #1a0f1a66,0 2px 0 #ffffff inset;animation:nv-tarjeta .8s cubic-bezier(.2,.9,.3,1) .15s both}
+@keyframes nv-tarjeta{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+.nv-navidad #login .lc-h1{color:#1E6B1A;font-weight:800;font-size:27px}
+[data-tema="oscuro"].nv-navidad #login .lc-h1{color:#9AD46F}
+.nv-navidad #login .lc-sub{padding-bottom:14px;border-bottom:1px solid var(--line)}
+.nv-navidad #login #l-usr,.nv-navidad #login #l-pwd{padding-left:42px;background-repeat:no-repeat;background-position:14px 50%;background-size:18px}
+.nv-navidad #login #l-usr{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6'/%3E%3C/svg%3E")}
+.nv-navidad #login #l-pwd{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round'%3E%3Crect x='5' y='10' width='14' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")}
+.nv-navidad #login #l-btn{background:#2F8A2C;color:#fff;font-weight:700;box-shadow:0 8px 18px #2f8a2c44}
+.nv-navidad #login #l-btn:hover{background:#277724}
+.nv-navidad #login .lc-pie{width:max-content;max-width:94vw;margin:0 auto;padding:7px 10px 7px 7px;border-radius:999px;background:#1a0f1a59;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-weight:600;text-shadow:0 1px 2px #0006}
+.nv-navidad #login .lc-pie a{color:#B9EE8C}
+.nv-navidad #login .lc-pie .lc-tema{text-shadow:none}
+
+/* ---------- gorro del logo (ingreso y menú) ---------- */
 .nv-logo{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2}
-.nv-logo-caja img,.nv-logo-caja .logo-tinta{z-index:1}
-.nv-logo-atras{z-index:0}
-.nv-cinta path{fill:none;stroke-linecap:butt}
-.nv-cinta .nv-cinta-r{stroke:#D52B1E;stroke-width:9}
-.nv-cinta .nv-cinta-b{stroke:#FFFFFF;stroke-width:8}
-.nv-cinta .nv-cinta-a{stroke:#0038A8;stroke-width:9}
-.nv-cinta .nv-cinta-oro{stroke:#D4A334;stroke-width:2.2}
-.nv-cinta .nv-cinta-cola{fill:#C42419;stroke:#D4A334;stroke-width:1.5}
-.nv-escarapela .nv-esc-rojo{fill:#D52B1E;stroke:#A51F15;stroke-width:2}
-.nv-escarapela .nv-esc-plisado{fill:none;stroke:#F07A70;stroke-width:9;stroke-dasharray:3 4;opacity:.55}
-.nv-escarapela .nv-esc-blanco{fill:#fff;stroke:#e3e3e3;stroke-width:2}
-.nv-escarapela .nv-esc-azul{fill:#0038A8}
-.nv-petalo{fill:#fff;stroke:#e6e1d4;stroke-width:1.3}
-.nv-flor-centro{fill:#F2C14E}
-.nv-hoja{fill:#2E7D32;stroke:#1F5E23;stroke-width:1}
-.nv-nervio{fill:none;stroke:#8BC48E;stroke-width:1}
-.nv-estrella-py .nv-rayo{fill:#E8B53A;stroke:#B98512;stroke-width:1}
-.nv-estrella-py .nv-rayo-2{fill:#F6D27A}
-.nv-estrella-py .nv-destello-centro{fill:#FFF6D8;filter:drop-shadow(0 0 6px #ffd45a)}
-.nv-bola-colgante line{stroke:#B98512;stroke-width:1.6}
-.nv-bola-roja{fill:#C9302C;stroke:#97211e;stroke-width:1.5}
-.nv-bola-oro{fill:#F3E2B4;stroke:#C9A34E;stroke-width:1.5}
-.nv-nanduti-bola{color:#F6D27A}
-.nv-baya{fill:#D9413A;stroke:#A92B26;stroke-width:1.5}
-.nv-trazo-oro{fill:none;stroke:#D4A334;stroke-width:4;stroke-linecap:round}
-.nv-escarapela,.nv-ramo,.nv-estrella-py,.nv-acebo-py,.nv-bola-colgante{transform-box:fill-box}
-.nv-bola-colgante{transform-origin:50% 0}
-.nv-escarapela,.nv-estrella-py,.nv-acebo-py{transform-origin:50% 50%}
-.nv-ramo-izq{transform-origin:100% 60%} .nv-ramo-der{transform-origin:0 60%}
+.nv-gorro-tela{fill:var(--nv-rojo)}
+.nv-gorro-sombra{fill:var(--nv-rojo-hondo);opacity:.85}
+.nv-gorro-luz{fill:none;stroke:#ff8a80;stroke-width:5;stroke-linecap:round;opacity:.55}
+.nv-gorro-piel,.nv-pompon circle{fill:#fff;stroke:#dfe5ea;stroke-width:3}
+.nv-gorro-pelusa,.nv-pompon path{fill:none;stroke:#e1e7ec;stroke-width:3;stroke-linecap:round}
+.nv-destello{fill:var(--nv-oro);opacity:0}
+.nv-gorro,.nv-pompon,.nv-destello{transform-box:fill-box}
+.nv-gorro{transform-origin:40% 100%} .nv-pompon{transform-origin:50% 0} .nv-destello{transform-origin:50% 50%}
 
-/* Mientras espera a que el CRM aparezca, las piezas no se muestran. */
-.nv-logo-caja:not(.nv-logo-anima):not(.nv-logo-listo) .nv-logo,.nv-logo-caja:not(.nv-logo-anima) .nv-torbellino{visibility:hidden}
+/* Mientras espera a que el CRM aparezca, el gorro no se muestra. */
+.nv-logo-caja:not(.nv-logo-anima):not(.nv-logo-listo) .nv-logo{visibility:hidden}
 
-/* Estado final: decorado, con la estrella que titila y las bolas que se mecen. */
-.nv-logo-listo .nv-estrella-py{animation:nv-titila 3s ease-in-out infinite}
-.nv-logo-listo .nv-bola-colgante{animation:nv-mece 3.2s ease-in-out infinite alternate;animation-delay:calc(var(--i) * -1.4s)}
-@keyframes nv-mece{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+/* El gorro cae sobre la «R», rebota, y el pompón se balancea. */
+.nv-logo-anima .nv-gorro{animation:nv-gorro-cae 1s cubic-bezier(.25,1.4,.45,1) .25s both}
+.nv-logo-anima .nv-pompon{animation:nv-pompon 1.6s ease-out 1s both}
+.nv-logo-anima .nv-destello{animation:nv-destello 1.2s ease-out both;animation-delay:calc(1.3s + var(--i) * .15s)}
+.nv-logo-anima img,.nv-logo-anima .logo-tinta{animation:nv-salto .6s cubic-bezier(.3,1.6,.5,1) .95s both}
+@keyframes nv-gorro-cae{0%{transform:translateY(-160%) rotate(-40deg);opacity:0}45%{opacity:1}70%{transform:translateY(6%) rotate(8deg) scale(1.04,.94)}85%{transform:rotate(-3deg)}100%{transform:none}}
+@keyframes nv-pompon{0%{transform:rotate(0)}25%{transform:rotate(26deg)}50%{transform:rotate(-16deg)}75%{transform:rotate(8deg)}100%{transform:none}}
+@keyframes nv-salto{0%{transform:none}40%{transform:scale(1.03,.96)}100%{transform:none}}
+@keyframes nv-destello{0%,100%{opacity:0;transform:scale(.3)}40%{opacity:1;transform:scale(1) rotate(45deg)}}
 
-/* Transformación al entrar (una vez por sesión). */
-.nv-logo-anima img,.nv-logo-anima .logo-tinta{animation:nv-salto .8s cubic-bezier(.3,1.6,.5,1) .2s both}
-.nv-logo-anima .nv-cinta path{stroke-dasharray:900;animation:nv-dibujar 1s cubic-bezier(.5,0,.3,1) .6s both}
-.nv-logo-anima .nv-cinta .nv-cinta-cola{stroke-dasharray:none;animation:nv-aparece .3s ease-out 1.5s both}
-.nv-logo-anima .nv-escarapela{animation:nv-escarapela .8s cubic-bezier(.3,1.6,.5,1) 1.35s both}
-.nv-logo-anima .nv-ramo{animation:nv-brotar .7s cubic-bezier(.3,1.6,.5,1) 1.7s both}
-.nv-logo-anima .nv-ramo-der{animation-delay:1.85s}
-.nv-logo-anima .nv-estrella-py{animation:nv-estrella-entra .9s cubic-bezier(.3,1.5,.5,1) 2.1s both}
-.nv-logo-anima .nv-acebo-py{animation:nv-pop .45s cubic-bezier(.3,1.8,.5,1) 2.4s both}
-.nv-logo-anima .nv-bola-colgante{animation:nv-cuelga 1.6s cubic-bezier(.3,1.2,.4,1) both;animation-delay:calc(2.55s + var(--i) * .15s)}
-.nv-logo-anima .nv-trazo-oro{stroke-dasharray:900;animation:nv-dibujar .8s ease-out 2.9s both}
-@keyframes nv-salto{0%{transform:none}35%{transform:scale(.94,1.06)}65%{transform:scale(1.05,.95)}100%{transform:none}}
-@keyframes nv-dibujar{from{stroke-dashoffset:900}to{stroke-dashoffset:0}}
-@keyframes nv-escarapela{from{transform:scale(0) rotate(-200deg)}to{transform:none}}
-@keyframes nv-brotar{from{transform:scale(0) rotate(-25deg);opacity:0}to{transform:none;opacity:1}}
-@keyframes nv-estrella-entra{0%{transform:scale(0) rotate(-90deg);opacity:0}60%{transform:scale(1.35) rotate(10deg);opacity:1;filter:drop-shadow(0 0 10px #ffd45a)}100%{transform:none}}
-@keyframes nv-cuelga{0%{transform:translateY(-30px) rotate(0);opacity:0}30%{opacity:1;transform:translateY(0) rotate(14deg)}55%{transform:rotate(-9deg)}75%{transform:rotate(5deg)}100%{transform:none}}
-.nv-torbellino{position:absolute;inset:-40% -10% 0;pointer-events:none;z-index:3;overflow:visible}
-.nv-torbellino i{position:absolute;left:var(--x);top:0;width:var(--t);height:var(--t);color:#D4A334;opacity:0;
-  animation:nv-remolino 2.4s ease-in-out both;animation-delay:calc(.2s + var(--i) * .12s)}
-.nv-navidad .nv-brillo-letras{display:block}
-@keyframes nv-remolino{0%{transform:translateY(-10px) rotate(0);opacity:0}20%{opacity:.9}100%{transform:translateY(70px) translateX(-14px) rotate(220deg);opacity:0}}
+/* Después: el pompón se mece de vez en cuando y aparece algún destello. */
+.nv-logo-listo .nv-pompon{animation:nv-mece-pompon 6s ease-in-out infinite}
+.nv-logo-listo .nv-destello{animation:nv-destello-cada 7s ease-in-out infinite;animation-delay:calc(var(--i) * 2.3s)}
+@keyframes nv-mece-pompon{0%,70%,100%{transform:none}78%{transform:rotate(14deg)}86%{transform:rotate(-8deg)}93%{transform:rotate(3deg)}}
+@keyframes nv-destello-cada{0%,80%,100%{opacity:0;transform:scale(.3)}88%{opacity:1;transform:scale(1) rotate(45deg)}}
 
-/* ---------- diseño «guirnalda» ---------- */
-.nv-logo-g .nv-tallo{fill:none;stroke:#5b3a1e;stroke-width:2.2}
-.nv-logo-g .nv-aguja{fill:none;stroke:#1d5a2a;stroke-width:2.4;stroke-linecap:round}
-.nv-logo-g .nv-aguja-luz{fill:none;stroke:#4f9a52;stroke-width:1.8;stroke-linecap:round}
-.nv-logo-g .nv-pina{fill:#7a4a24;stroke:#4e2c12;stroke-width:1.5}
-.nv-logo-g .nv-escama{fill:none;stroke:#f3e6d0;stroke-width:1.6;stroke-linecap:round}
-.nv-logo-g .nv-acebo-hoja{fill:#1f6b2e;stroke:#134a1e;stroke-width:1.2}
-.nv-logo-g .nv-baya{fill:#d7261e;stroke:#8f140f;stroke-width:1.2}
-.nv-logo-g .nv-baya-brillo{fill:#fff;opacity:.75}
-.nv-logo-g .nv-ramita-oro{fill:none;stroke:#b8862a;stroke-width:1.6;stroke-linecap:round}
-.nv-logo-g .nv-baya-oro{fill:url(#nv-g-oro);stroke:#9a6c14;stroke-width:.8}
-.nv-logo-g .nv-luz{fill:#ffe9a8;filter:drop-shadow(0 0 4px #ffd25a) drop-shadow(0 0 8px #ffb820)}
-.nv-logo-g .nv-mono-lazo,.nv-logo-g .nv-mono-cola{fill:url(#nv-g-oro);stroke:#9a6c14;stroke-width:1.5;stroke-linejoin:round}
-.nv-logo-g .nv-mono-pliegue{fill:none;stroke:#fff2c4;stroke-width:1.6;stroke-linecap:round;opacity:.8}
-.nv-logo-g .nv-mono-nudo{fill:url(#nv-g-oro);stroke:#9a6c14;stroke-width:1.5}
-.nv-logo-g .nv-halo{fill:#ffe08a;opacity:.35;filter:blur(4px)}
-.nv-logo-g .nv-rayo{fill:url(#nv-g-oro);stroke:#a8761a;stroke-width:.8}
-.nv-logo-g .nv-rayo-2{fill:#ffeaa8}
-.nv-logo-g .nv-destello-centro{fill:#fffbe8;filter:drop-shadow(0 0 6px #ffd45a)}
-.nv-logo-g .nv-tapa{fill:url(#nv-g-oro);stroke:#9a6c14;stroke-width:.8}
-.nv-logo-g .nv-copo-oro path{fill:none;stroke:#f2c14e;stroke-width:5;stroke-linecap:round}
-.nv-logo-g .nv-voluta{fill:none;stroke:#c99b3b;stroke-width:1.6;stroke-linecap:round}
-.nv-logo-g .nv-guirnalda-izq,.nv-logo-g .nv-guirnalda-der,.nv-logo-g .nv-mono,.nv-logo-g .nv-estrella-g,.nv-logo-g .nv-ramo-bajo,.nv-logo-g .nv-luz{transform-box:fill-box}
-.nv-logo-g .nv-guirnalda-izq{transform-origin:100% 50%} .nv-logo-g .nv-guirnalda-der{transform-origin:0 50%}
-.nv-logo-g .nv-mono{transform-origin:50% 30%} .nv-logo-g .nv-estrella-g{transform-origin:50% 50%}
-.nv-logo-g .nv-ramo-bajo{transform-origin:50% 30%} .nv-logo-g .nv-luz{transform-origin:50% 50%}
-
-/* Brillo que recorre las letras (solo sobre el logo). */
-.nv-brillo-letras{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;
-  background:linear-gradient(105deg,transparent 42%,#ffffffd9 50%,transparent 58%) 140% 0/260% 100% no-repeat;
-  -webkit-mask:url(/assets/impar-logo-color.png) center/100% 100% no-repeat;mask:url(/assets/impar-logo-color.png) center/100% 100% no-repeat}
-@keyframes nv-barrido{0%{opacity:1;background-position:140% 0}100%{opacity:1;background-position:-40% 0}}
-@keyframes nv-barrido-cada{0%,82%{opacity:0;background-position:140% 0}83%{opacity:1;background-position:140% 0}100%{opacity:1;background-position:-40% 0}}
-
-/* Final: luces que titilan, estrella que brilla, bolas que se mecen y un brillo cada tanto. */
-.nv-logo-listo .nv-logo-g .nv-luz{animation:nv-luz 1.8s ease-in-out infinite;animation-delay:calc(var(--i) * -.37s)}
-.nv-logo-listo .nv-logo-g .nv-estrella-g{animation:nv-titila 3s ease-in-out infinite}
-.nv-logo-listo .nv-brillo-letras{animation:nv-barrido-cada 10s ease-in-out 2s infinite}
-@keyframes nv-luz{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
-
-/* Animación de entrada del diseño «guirnalda». */
-.nv-logo-anima .nv-logo-g .nv-guirnalda-izq,.nv-logo-anima .nv-logo-g .nv-guirnalda-der{animation:nv-crecer .9s cubic-bezier(.3,1.3,.5,1) .7s both}
-.nv-logo-anima .nv-logo-g .nv-mono{animation:nv-mono-cae .8s cubic-bezier(.3,1.6,.5,1) 1.45s both}
-.nv-logo-anima .nv-logo-g .nv-estrella-g{animation:nv-estrella-sube 1s cubic-bezier(.3,1.5,.5,1) 1.9s both}
-.nv-logo-anima .nv-logo-g .nv-luz{animation:nv-encender .35s ease-out both;animation-delay:calc(2.4s + var(--i) * .06s)}
-.nv-logo-anima .nv-logo-g .nv-ramo-bajo{animation:nv-brotar .6s cubic-bezier(.3,1.6,.5,1) 2.5s both}
-.nv-logo-anima .nv-logo-g .nv-bola-colgante{animation:nv-cuelga 1.6s cubic-bezier(.3,1.2,.4,1) both;animation-delay:calc(2.7s + var(--i) * .15s)}
-.nv-logo-anima .nv-logo-g .nv-trazo-oro{animation-delay:3s}
-.nv-logo-anima .nv-brillo-letras{animation:nv-barrido 1.1s ease-in-out 3.4s both}
-@keyframes nv-crecer{from{transform:scaleX(0) scaleY(.4);opacity:0}to{transform:none;opacity:1}}
-@keyframes nv-mono-cae{0%{transform:translateY(-40px) scale(.3);opacity:0}60%{transform:translateY(4px) scale(1.12);opacity:1}100%{transform:none}}
-@keyframes nv-estrella-sube{0%{transform:translateY(40px) scale(0) rotate(-120deg);opacity:0}60%{transform:translateY(-4px) scale(1.4) rotate(12deg);opacity:1;filter:drop-shadow(0 0 12px #ffd45a)}100%{transform:none}}
-@keyframes nv-encender{from{opacity:0;transform:scale(0)}60%{opacity:1;transform:scale(1.8)}to{opacity:1;transform:none}}
-
-/* ---------- ingreso: encaje de ñandutí ---------- */
-.nv-nanduti{display:block;width:100%;height:100%}
-.nv-encaje{position:absolute;width:clamp(180px,22vw,320px);height:auto;aspect-ratio:1;color:#d9c8a3;opacity:.55}
-[data-tema="oscuro"] .nv-encaje{color:#f1e6cc;opacity:.18}
-.nv-encaje-1{left:-70px;top:-70px;animation:nv-giro 120s linear infinite}
-.nv-encaje-2{right:-80px;bottom:-80px;animation:nv-giro 140s linear infinite reverse}
-.nv-copo{color:#c9b48a}
-.nv-copo:nth-child(3n){color:#b9cfa6}
-.nv-copo:nth-child(4n){color:#e0a7a0}
-
-/* ---------- celular ---------- */
-@media(max-width:820px){ .nv-arbol{display:none} }
+/* ---------- celular: se ve el árbol y el pesebre ---------- */
+@media(max-width:820px){
+  .nv-escena-lienzo{left:auto;right:calc(-1 * max(0px,(100vh * 2.116 - 100vw) * .02));transform:translateY(-50%);animation:none}
+  .nv-navidad #login .lc-pie{font-size:12px;gap:8px}
+}
 
 /* ---------- sin movimiento ---------- */
 @media(prefers-reduced-motion:reduce){
-  .nv-navidad .nv-copo,.nv-navidad .nv-copo *,.nv-navidad .nv-arbol *,.nv-navidad .nv-logo *,.nv-navidad .nv-encaje,.nv-navidad .nv-brillo-letras,.nv-navidad .logo-impar img,.nv-navidad .logo-impar .logo-tinta{animation:none!important}
-  .nv-copo{top:var(--y)} .nv-torbellino{display:none}
+  .nv-navidad .nv-escena *,.nv-navidad .nv-logo *,.nv-navidad .nv-divisor *,.nv-navidad #login .lc-tarjeta,.nv-navidad .logo-impar img,.nv-navidad .logo-impar .logo-tinta{animation:none!important}
+  .nv-luciernaga{opacity:.8}
 }
-.fx-off .nv-copo,.fx-off .nv-copo *,.fx-off .nv-arbol *,.fx-off .nv-logo *,.fx-off .nv-encaje,.fx-off .nv-brillo-letras,.fx-off .logo-impar img,.fx-off .logo-impar .logo-tinta{animation:none!important}
-.fx-off .nv-copo{top:var(--y)} .fx-off .nv-torbellino{display:none}
+.fx-off .nv-escena *,.fx-off .nv-logo *,.fx-off .nv-divisor *,.fx-off #login .lc-tarjeta,.fx-off .logo-impar img,.fx-off .logo-impar .logo-tinta{animation:none!important}
+.fx-off .nv-luciernaga{opacity:.8}
