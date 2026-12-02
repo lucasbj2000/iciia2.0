@@ -1,7 +1,8 @@
 /* IMPAR · Temporada navideña.
-   - Ingreso: copos de nieve de papel y el árbol de papel plegado.
+   Navidad paraguaya.
+   - Ingreso: rosetas de ñandutí que caen, encajes en las esquinas y el árbol de papel plegado.
    - Dentro del CRM, un único cambio: al entrar, el logo del menú se vuelve navideño
-     (nieve que se acumula sobre las letras, gorro sobre la «I» y ramita de acebo).
+     (cinta tricolor con escarapela, flores, estrella, acebo con bolas y línea dorada).
      La animación se ve una vez por sesión; después el logo queda decorado.
    Activa del 1 de diciembre al 6 de enero. Se apaga en Administración → Funciones ON/OFF
    («Decoración navideña»). Sin movimiento si «Efectos visuales» está apagado o el equipo pide menos movimiento. */
@@ -37,7 +38,7 @@ function nieve(cantidad) {
   let h = '';
   for (let i = 0; i < cantidad; i++) {
     const d = azar(11, 22);
-    h += `<span class="nv-copo" style="--x:${azar(0, 100).toFixed(1)}%;--y:${azar(0, 100).toFixed(1)}%;--t:${Math.round(azar(9, 24))}px;--d:${d.toFixed(1)}s;--r:${(-d * Math.random()).toFixed(1)}s;--o:${azar(.35, .85).toFixed(2)};--g:${Math.round(azar(0, 360))}deg;--a:${Math.round(azar(14, 40))}px">${copo()}</span>`;
+    h += `<span class="nv-copo" style="--x:${azar(0, 100).toFixed(1)}%;--y:${azar(0, 100).toFixed(1)}%;--t:${Math.round(azar(12, 30))}px;--d:${d.toFixed(1)}s;--r:${(-d * Math.random()).toFixed(1)}s;--o:${azar(.35, .8).toFixed(2)};--g:${Math.round(azar(0, 360))}deg;--a:${Math.round(azar(14, 40))}px">${i % 3 ? nanduti() : copo()}</span>`;
   }
   return `<div class="nv-nieve" aria-hidden="true">${h}</div>`;
 }
@@ -58,38 +59,56 @@ function arbol() {
   </svg>`;
 }
 
-/* Nieve sobre cada letra del logo (coordenadas de la imagen, 678 × 302). */
-const NIEVE_LETRAS = [
-  'M6 22C6 4 18 0 34 0s30 4 30 20c0 9-5 9-7 4-2-5-5 9-10 4-3-4-8-1-12-2-6 0-6 10-12 5-4-3-7 4-10-1-3-3-7 0-7-8Z',
-  'M80 20C80 4 92 0 106 0h30c10 0 16 4 21 12 5-8 11-12 21-12h36c14 0 30 4 30 20 0 8-5 9-8 4-3-5-6 10-12 4-4-4-9 0-14-2-7-2-9 12-16 4-5-6-11 1-16-2-8-5-12 9-19 3-5-4-9 2-14-1-8-5-10 10-18 2-4-4-9 3-13-1-5-4-8 3-8-9Z',
-  'M266 20c0-14 10-20 26-20h52c32 0 50 8 54 22 1 7-5 8-8 4-4-5-8 8-15 3-5-4-10 1-16-1-8-3-10 11-18 3-5-5-10 2-15-1-7-4-11 9-18 2-4-4-9 2-13-1-6-5-8 4-11-1-3-4-6 0-8-3Z',
-  'M440 22c6-14 16-22 34-22h6c18 0 28 8 34 22 2 6-4 8-7 4-4-5-7 7-13 3-5-4-9 2-14 0-7-2-10 9-17 2-4-4-9 1-13-1-6-3-9 4-10-8Z',
-  'M556 20c0-14 10-20 26-20h40c28 0 46 8 50 20 2 7-4 8-7 4-4-5-8 8-14 3-5-4-10 1-15-1-8-3-10 10-18 2-5-5-10 2-15-1-7-4-11 8-17 1-4-4-8 1-11-2-4-4-8 1-11-6Z'
-];
+/* ---------- Navidad paraguaya ---------- */
+/** Roseta de ñandutí: rayos, anillos y borde festoneado. */
+export function nanduti(cls = '') {
+  const rayos = Array.from({ length: 24 }, (_, i) => `<path transform="rotate(${i * 15})" d="M0-8V-46"/>`).join('');
+  const petalos = Array.from({ length: 12 }, (_, i) => `<path transform="rotate(${i * 30})" d="M0-14C6-20 6-28 0-34C-6-28-6-20 0-14Z"/>`).join('');
+  const festón = Array.from({ length: 24 }, (_, i) => `<path transform="rotate(${i * 15})" d="M-6-44Q0-52 6-44"/>`).join('');
+  return `<svg class="nv-nanduti ${cls}" viewBox="-54 -54 108 108" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round">
+    <g stroke-width="1.2">${rayos}</g><g stroke-width="1.6">${petalos}</g><circle r="8" stroke-width="2"/><circle r="38" stroke-width="1.3" stroke-dasharray="2 3"/>
+    <circle r="44" stroke-width="1.4"/><g stroke-width="1.6">${festón}</g><circle r="3" fill="currentColor"/></g></svg>`;
+}
 
+/* Coordenadas sobre la imagen del logo (678 × 302): letras entre y 5 y 165, pieza gris en x 10–125, y 185–240. */
+const CINTA = 'M-16 54C26 30 78 4 132-2C262-16 420-24 560-16C622-12 662 10 694 58';
+const flor = (x, y, s, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${
+  [0, 72, 144, 216, 288].map(a => `<ellipse class="nv-petalo" rx="7" ry="13" transform="rotate(${a}) translate(0 -11)"/>`).join('')}<circle class="nv-flor-centro" r="5"/></g>`;
+const hoja = (x, y, r, s = 1) => `<path class="nv-hoja" transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0 0C10-12 30-14 44-6C30 2 12 6 0 0Z"/><path class="nv-nervio" transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M2 0Q22-5 42-6"/>`;
+
+/** Capa de atrás: la cinta tricolor pasa por detrás de las letras. */
+function logoAtras() {
+  return `<svg class="nv-logo nv-logo-atras" viewBox="0 0 678 302" aria-hidden="true" focusable="false"><g class="nv-cinta">
+    <path class="nv-cinta-cola" d="M-16 54l-14 34 16-6 8 14 8-38Z"/><path class="nv-cinta-cola" d="M694 58l12 36-15-7-9 13-4-38Z"/>
+    <path class="nv-cinta-oro" d="${CINTA}" transform="translate(0 -6)"/><path class="nv-cinta-r" d="${CINTA}"/>
+    <path class="nv-cinta-b" d="${CINTA}" transform="translate(0 8)"/><path class="nv-cinta-a" d="${CINTA}" transform="translate(0 16)"/>
+    <path class="nv-cinta-oro" d="${CINTA}" transform="translate(0 22)"/></g></svg>`;
+}
+
+/** Capa de adelante: escarapela, flores, estrella, acebo con bolas y línea dorada. */
 function logoNavidad() {
   return `<svg class="nv-logo" viewBox="0 0 678 302" aria-hidden="true" focusable="false">
-    <g class="nv-logo-nieve">${NIEVE_LETRAS.map((d, i) => `<path class="nv-gorrito" style="--i:${i}" d="${d}"/>`).join('')}</g>
-    <g transform="translate(118 196)"><g class="nv-logo-acebo">
-      <path class="nv-hoja-acebo" d="M0 0c10-14 26-20 42-16-6 4-4 10 2 12-8 4-8 10-2 14-16 4-34-2-42-10Z"/>
-      <path class="nv-hoja-acebo" transform="scale(-1 1) rotate(28)" d="M0 0c10-14 26-20 42-16-6 4-4 10 2 12-8 4-8 10-2 14-16 4-34-2-42-10Z"/>
-      <circle class="nv-baya" cx="-2" cy="-8" r="8"/><circle class="nv-baya" cx="10" cy="-14" r="7"/><circle class="nv-baya" cx="4" cy="4" r="7"/>
-    </g></g>
-    <g transform="translate(-8 -80) scale(1.28) rotate(-12 50 60)"><g class="nv-logo-gorro">
-      <path class="nv-gorro-rojo" d="M10 74C18 30 44 6 82 4c22 0 38 12 46 30-14-8-26-6-34 4-10 12-12 26-10 38Z"/>
-      <path class="nv-gorro-sombra" d="M84 76c-2-12 0-26 10-38 8-10 20-12 34-4 4 10 2 18-6 22-14-4-26 4-30 20Z"/>
-      <rect class="nv-gorro-piel" x="0" y="66" width="104" height="26" rx="13"/>
-      <circle class="nv-gorro-pompon" cx="128" cy="40" r="15"/>
-    </g></g>
-    <g class="nv-logo-brillos">${[[300, -14, 0], [520, -10, 1], [650, 60, 2], [40, 190, 3]].map(([x, y, i]) =>
-      `<g transform="translate(${x} ${y})"><path class="nv-brillo" style="--i:${i}" d="M0-12L3-3 12 0 3 3 0 12-3 3-12 0-3-3Z"/></g>`).join('')}</g>
+    <path class="nv-trazo-oro" d="M214 322C318 312 446 310 604 300"/>
+    <g class="nv-ramo nv-ramo-izq">${hoja(300, -12, 200, 1.05)}${hoja(296, -6, 160, .9)}${hoja(262, -24, 230, .8)}${flor(282, -20, .95, 10)}${flor(250, -4, .7, -20)}</g>
+    <g class="nv-ramo nv-ramo-der">${hoja(366, -12, -20, 1.05)}${hoja(370, -6, 20, .9)}${hoja(404, -24, -50, .8)}${flor(384, -20, .95, -10)}${flor(416, -4, .7, 20)}</g>
+    <g transform="translate(333 -14)"><g class="nv-escarapela">
+      <circle class="nv-esc-rojo" r="31"/><circle class="nv-esc-plisado" r="25"/><circle class="nv-esc-blanco" r="18"/><circle class="nv-esc-azul" r="8"/></g></g>
+    <g transform="translate(560 -26)"><g class="nv-estrella-py">
+      <path class="nv-rayo" d="M0-46L5-5 46 0 5 5 0 46-5 5-46 0-5-5Z"/><path class="nv-rayo nv-rayo-2" d="M0-26L3-3 26 0 3 3 0 26-3 3-26 0-3-3Z" transform="rotate(45)"/>
+      <circle class="nv-destello-centro" r="6"/></g></g>
+    <g transform="translate(120 226)">
+      <g class="nv-bola-colgante" style="--i:0"><line x1="-6" y1="0" x2="-40" y2="34"/><circle class="nv-bola-roja" cx="-44" cy="54" r="21"/>${nanduti('nv-nanduti-bola').replace('<svg ', '<svg x="-60" y="38" width="32" height="32" ')}</g>
+      <g class="nv-bola-colgante" style="--i:1"><line x1="2" y1="0" x2="-8" y2="26"/><circle class="nv-bola-oro" cx="-8" cy="42" r="15"/></g>
+      <g class="nv-acebo-py">${hoja(-2, -2, 200, .8)}${hoja(4, -2, -20, .8)}${hoja(0, -4, -95, .7)}
+        <circle class="nv-baya" cx="-6" cy="-8" r="6"/><circle class="nv-baya" cx="6" cy="-10" r="6"/><circle class="nv-baya" cx="0" cy="0" r="6"/></g>
+    </g>
   </svg>`;
 }
 
 /* ---------- aplicar ---------- */
 function adornarLogin() {
   const login = $('#login');
-  if (login && !login.querySelector('.nv-login')) login.insertAdjacentHTML('afterbegin', `<div class="nv-login" aria-hidden="true">${nieve(38)}${arbol()}</div>`);
+  if (login && !login.querySelector('.nv-login')) login.insertAdjacentHTML('afterbegin', `<div class="nv-login" aria-hidden="true">${nanduti('nv-encaje nv-encaje-1')}${nanduti('nv-encaje nv-encaje-2')}${nieve(34)}${arbol()}</div>`);
 }
 
 /** Logo del menú: se transforma una vez por sesión y después queda navideño. */
@@ -98,12 +117,13 @@ function adornarLogo() {
   if (!logo || logo.querySelector('.nv-logo')) return;
   let visto = false;
   try { visto = sessionStorage.getItem(VISTO) === '1'; sessionStorage.setItem(VISTO, '1'); } catch { /* sin almacenamiento */ }
+  logo.insertAdjacentHTML('afterbegin', logoAtras());
   logo.insertAdjacentHTML('beforeend', logoNavidad());
   logo.classList.add('nv-logo-caja');
   if (visto) { logo.classList.add('nv-logo-listo'); return; }
   // Torbellino de copos alrededor mientras se arma.
   logo.insertAdjacentHTML('beforeend', `<span class="nv-torbellino" aria-hidden="true">${Array.from({ length: 9 }, (_, i) =>
-    `<i style="--i:${i};--x:${Math.round(azar(-10, 110))}%;--t:${Math.round(azar(7, 13))}px">${copo()}</i>`).join('')}</span>`);
+    `<i style="--i:${i};--x:${Math.round(azar(-10, 110))}%;--t:${Math.round(azar(9, 15))}px">${nanduti()}</i>`).join('')}</span>`);
   // Espera a que el CRM termine de aparecer, para que la transformación se vea entera.
   const t0 = Date.now();
   const visible = () => {
