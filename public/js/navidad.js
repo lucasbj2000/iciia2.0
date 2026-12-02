@@ -105,6 +105,63 @@ function logoNavidad() {
   </svg>`;
 }
 
+/* ---------- Diseño «guirnalda»: pino, piñas, acebo, moño dorado y estrella ---------- */
+export const DISENO = 'guirnalda'; // 'guirnalda' | 'paraguaya'
+
+/** Rama de pino: tallo curvo con agujas a ambos lados. */
+function rama(x0, y0, x1, y1, curva = 0, largo = 17) {
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + curva;
+  const pt = t => [(1 - t) ** 2 * x0 + 2 * (1 - t) * t * mx + t * t * x1, (1 - t) ** 2 * y0 + 2 * (1 - t) * t * my + t * t * y1];
+  let oscuro = '', claro = '';
+  const pasos = Math.max(8, Math.round(Math.hypot(x1 - x0, y1 - y0) / 3.4));
+  for (let i = 1; i <= pasos; i++) {
+    const t = i / pasos, [x, y] = pt(t), [xa, ya] = pt(Math.max(0, t - .02));
+    const ang = Math.atan2(y - ya, x - xa), l = largo * (1 - t * .45);
+    for (const lado of [-1, 1]) {
+      const a = ang + lado * 0.95;
+      const seg = `M${x.toFixed(1)} ${y.toFixed(1)}L${(x + Math.cos(a) * l).toFixed(1)} ${(y + Math.sin(a) * l).toFixed(1)}`;
+      if ((i + (lado > 0 ? 1 : 0)) % 3) oscuro += seg; else claro += seg;
+    }
+  }
+  return `<path class="nv-tallo" d="M${x0} ${y0}Q${mx} ${my} ${x1} ${y1}"/><path class="nv-aguja" d="${oscuro}"/><path class="nv-aguja-luz" d="${claro}"/>`;
+}
+const pina = (x, y, r = 0, s = 1) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><ellipse class="nv-pina" rx="11" ry="15"/>${
+  [[-5, -8], [3, -9], [-7, -1], [1, -2], [7, -3], [-4, 6], [4, 5], [0, 12]].map(([a, b]) => `<path class="nv-escama" d="M${a - 4} ${b}q4 4 8 0"/>`).join('')}</g>`;
+const acebo = (x, y, r, s = 1) => `<path class="nv-acebo-hoja" transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0 0l6-5 3 3 6-5 3 4 7-4 1 6 6 1-6 5 4 4-7 2 1 6-7-3-3 5-4-5-5 3-1-6-6-1 4-4Z"/>`;
+const bayas = (x, y, s = 1) => `<g class="nv-bayas" transform="translate(${x} ${y}) scale(${s})"><circle class="nv-baya" cx="-6" cy="2" r="6.5"/><circle class="nv-baya" cx="6" cy="0" r="6.5"/><circle class="nv-baya" cx="0" cy="-8" r="6.5"/>
+  <circle class="nv-baya-brillo" cx="-8" cy="0" r="1.8"/><circle class="nv-baya-brillo" cx="4" cy="-2" r="1.8"/><circle class="nv-baya-brillo" cx="-2" cy="-10" r="1.8"/></g>`;
+const ramitaOro = (x, y, dir) => `<g transform="translate(${x} ${y}) scale(${dir} 1)"><path class="nv-ramita-oro" d="M0 0q14-4 30-14M12-4l4-10M20-8l8-6M24-10l2-10"/>${
+  [[16, -15], [29, -15], [26, -21], [31, -14], [6, -3]].map(([a, b]) => `<circle class="nv-baya-oro" cx="${a}" cy="${b}" r="3.2"/>`).join('')}</g>`;
+const LUCES = [[110, -14], [150, -26], [190, -12], [224, -36], [258, 0], [300, -40], [388, -40], [424, 2], [462, -36], [500, -12], [540, -28], [580, -14]];
+
+function logoGuirnalda() {
+  return `<svg class="nv-logo nv-logo-g" viewBox="0 0 678 302" aria-hidden="true" focusable="false">
+    <defs><radialGradient id="nv-g-roja" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#ff7466"/><stop offset=".45" stop-color="#c8241c"/><stop offset="1" stop-color="#7d0f0b"/></radialGradient>
+      <radialGradient id="nv-g-crema" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fffaf0"/><stop offset=".55" stop-color="#efe1bd"/><stop offset="1" stop-color="#c9ad6f"/></radialGradient>
+      <linearGradient id="nv-g-oro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a3"/><stop offset=".5" stop-color="#e2ad38"/><stop offset="1" stop-color="#a8761a"/></linearGradient></defs>
+    <path class="nv-trazo-oro" d="M214 322C318 312 446 310 604 300"/>
+    <g class="nv-guirnalda-izq">${rama(342, -10, 92, -2, -28)}${rama(330, -22, 140, -44, -12, 15)}${rama(318, 0, 150, 16, 8, 14)}${rama(290, -30, 196, -50, -6, 12)}${rama(270, 6, 200, 18, 4, 11)}
+      ${ramitaOro(108, -14, -1)}${pina(236, -16, -18)}${acebo(262, -44, -30, 1.1)}${acebo(250, -30, 200, .9)}${bayas(270, -14)}</g>
+    <g class="nv-guirnalda-der">${rama(342, -10, 592, -2, -28)}${rama(354, -22, 544, -44, -12, 15)}${rama(366, 0, 534, 16, 8, 14)}${rama(394, -30, 488, -50, -6, 12)}${rama(414, 6, 484, 18, 4, 11)}
+      ${ramitaOro(576, -14, 1)}${pina(446, -22, 16)}${acebo(392, -50, 30, 1.1)}${acebo(424, -30, -20, .9)}${bayas(410, -16)}</g>
+    <g class="nv-luces">${LUCES.map(([x, y], i) => `<circle class="nv-luz" style="--i:${i}" cx="${x}" cy="${y}" r="4.6"/>`).join('')}</g>
+    <g transform="translate(342 -16) scale(1.12)"><g class="nv-mono">
+      <path class="nv-mono-cola" d="M-4 4l-18 44 12-6 8 12 8-48Z"/><path class="nv-mono-cola" d="M4 4l18 44-12-6-8 12-8-48Z"/>
+      <path class="nv-mono-lazo" d="M-2 0C-18-26-58-26-52 0c4 18 34 14 50 0Z"/><path class="nv-mono-lazo" d="M2 0C18-26 58-26 52 0c-4 18-34 14-50 0Z"/>
+      <path class="nv-mono-pliegue" d="M-10-4C-24-14-38-14-44-4M10-4C24-14 38-14 44-4"/><rect class="nv-mono-nudo" x="-9" y="-10" width="18" height="20" rx="5"/></g></g>
+    <g transform="translate(342 -48) scale(1.1)"><g class="nv-estrella-g">
+      <circle class="nv-halo" r="22"/><path class="nv-rayo" d="M0-36L5-5 36 0 5 5 0 36-5 5-36 0-5-5Z"/>
+      <path class="nv-rayo nv-rayo-2" d="M0-22L3-3 22 0 3 3 0 22-3 3-22 0-3-3Z" transform="rotate(45)"/><circle class="nv-destello-centro" r="5"/></g></g>
+    <g transform="translate(118 226)">
+      <g class="nv-ramo-bajo">${rama(4, -2, -46, 30, 8, 10)}${rama(6, -2, 52, -18, 6, 9)}${acebo(-8, -16, -120, .9)}${acebo(8, -16, -40, .9)}${bayas(0, -8, .9)}</g>
+      <g class="nv-bola-colgante" style="--i:0"><line x1="-8" y1="0" x2="-40" y2="34"/><rect class="nv-tapa" x="-46" y="30" width="12" height="7" rx="2"/>
+        <circle cx="-40" cy="56" r="21" fill="url(#nv-g-roja)"/><g class="nv-copo-oro" transform="translate(-40 56) scale(.3)">${[0, 60, 120].map(r => `<path transform="rotate(${r})" d="M0-40V40M-12-28L0-40 12-28M-12 28L0 40 12 28"/>`).join('')}</g></g>
+      <g class="nv-bola-colgante" style="--i:1"><line x1="0" y1="0" x2="-6" y2="24"/><rect class="nv-tapa" x="-11" y="21" width="10" height="6" rx="2"/>
+        <circle cx="-6" cy="41" r="15" fill="url(#nv-g-crema)"/><path class="nv-voluta" d="M-14 38c4-6 10-6 12 0s8 6 12 0M-12 46c4 4 8 4 12 0"/></g>
+    </g>
+  </svg>`;
+}
+
 /* ---------- aplicar ---------- */
 function adornarLogin() {
   const login = $('#login');
@@ -117,8 +174,9 @@ function adornarLogo() {
   if (!logo || logo.querySelector('.nv-logo')) return;
   let visto = false;
   try { visto = sessionStorage.getItem(VISTO) === '1'; sessionStorage.setItem(VISTO, '1'); } catch { /* sin almacenamiento */ }
-  logo.insertAdjacentHTML('afterbegin', logoAtras());
-  logo.insertAdjacentHTML('beforeend', logoNavidad());
+  if (DISENO === 'paraguaya') logo.insertAdjacentHTML('afterbegin', logoAtras());
+  logo.insertAdjacentHTML('beforeend', DISENO === 'paraguaya' ? logoNavidad() : logoGuirnalda());
+  if (DISENO === 'guirnalda') logo.insertAdjacentHTML('beforeend', '<span class="nv-brillo-letras" aria-hidden="true"></span>');
   logo.classList.add('nv-logo-caja');
   if (visto) { logo.classList.add('nv-logo-listo'); return; }
   // Torbellino de copos alrededor mientras se arma.
@@ -145,7 +203,7 @@ export function aplicarNavidad() {
   if (S.empresa) { try { localStorage.setItem(CLAVE, S.empresa.flags?.navidad === false ? '0' : '1'); } catch { /* sin almacenamiento */ } }
   document.documentElement.classList.toggle('nv-navidad', on);
   if (!on) {
-    $$('.nv-login,.nv-logo,.nv-torbellino').forEach(e => e.remove());
+    $$('.nv-login,.nv-logo,.nv-torbellino,.nv-brillo-letras').forEach(e => e.remove());
     $$('.nv-logo-caja').forEach(e => e.classList.remove('nv-logo-caja', 'nv-logo-anima', 'nv-logo-listo'));
     return;
   }

@@ -94,7 +94,62 @@
 .nv-torbellino{position:absolute;inset:-40% -10% 0;pointer-events:none;z-index:3;overflow:visible}
 .nv-torbellino i{position:absolute;left:var(--x);top:0;width:var(--t);height:var(--t);color:#D4A334;opacity:0;
   animation:nv-remolino 2.4s ease-in-out both;animation-delay:calc(.2s + var(--i) * .12s)}
+.nv-navidad .nv-brillo-letras{display:block}
 @keyframes nv-remolino{0%{transform:translateY(-10px) rotate(0);opacity:0}20%{opacity:.9}100%{transform:translateY(70px) translateX(-14px) rotate(220deg);opacity:0}}
+
+/* ---------- diseño «guirnalda» ---------- */
+.nv-logo-g .nv-tallo{fill:none;stroke:#5b3a1e;stroke-width:2.2}
+.nv-logo-g .nv-aguja{fill:none;stroke:#1d5a2a;stroke-width:2.4;stroke-linecap:round}
+.nv-logo-g .nv-aguja-luz{fill:none;stroke:#4f9a52;stroke-width:1.8;stroke-linecap:round}
+.nv-logo-g .nv-pina{fill:#7a4a24;stroke:#4e2c12;stroke-width:1.5}
+.nv-logo-g .nv-escama{fill:none;stroke:#f3e6d0;stroke-width:1.6;stroke-linecap:round}
+.nv-logo-g .nv-acebo-hoja{fill:#1f6b2e;stroke:#134a1e;stroke-width:1.2}
+.nv-logo-g .nv-baya{fill:#d7261e;stroke:#8f140f;stroke-width:1.2}
+.nv-logo-g .nv-baya-brillo{fill:#fff;opacity:.75}
+.nv-logo-g .nv-ramita-oro{fill:none;stroke:#b8862a;stroke-width:1.6;stroke-linecap:round}
+.nv-logo-g .nv-baya-oro{fill:url(#nv-g-oro);stroke:#9a6c14;stroke-width:.8}
+.nv-logo-g .nv-luz{fill:#ffe9a8;filter:drop-shadow(0 0 4px #ffd25a) drop-shadow(0 0 8px #ffb820)}
+.nv-logo-g .nv-mono-lazo,.nv-logo-g .nv-mono-cola{fill:url(#nv-g-oro);stroke:#9a6c14;stroke-width:1.5;stroke-linejoin:round}
+.nv-logo-g .nv-mono-pliegue{fill:none;stroke:#fff2c4;stroke-width:1.6;stroke-linecap:round;opacity:.8}
+.nv-logo-g .nv-mono-nudo{fill:url(#nv-g-oro);stroke:#9a6c14;stroke-width:1.5}
+.nv-logo-g .nv-halo{fill:#ffe08a;opacity:.35;filter:blur(4px)}
+.nv-logo-g .nv-rayo{fill:url(#nv-g-oro);stroke:#a8761a;stroke-width:.8}
+.nv-logo-g .nv-rayo-2{fill:#ffeaa8}
+.nv-logo-g .nv-destello-centro{fill:#fffbe8;filter:drop-shadow(0 0 6px #ffd45a)}
+.nv-logo-g .nv-tapa{fill:url(#nv-g-oro);stroke:#9a6c14;stroke-width:.8}
+.nv-logo-g .nv-copo-oro path{fill:none;stroke:#f2c14e;stroke-width:5;stroke-linecap:round}
+.nv-logo-g .nv-voluta{fill:none;stroke:#c99b3b;stroke-width:1.6;stroke-linecap:round}
+.nv-logo-g .nv-guirnalda-izq,.nv-logo-g .nv-guirnalda-der,.nv-logo-g .nv-mono,.nv-logo-g .nv-estrella-g,.nv-logo-g .nv-ramo-bajo,.nv-logo-g .nv-luz{transform-box:fill-box}
+.nv-logo-g .nv-guirnalda-izq{transform-origin:100% 50%} .nv-logo-g .nv-guirnalda-der{transform-origin:0 50%}
+.nv-logo-g .nv-mono{transform-origin:50% 30%} .nv-logo-g .nv-estrella-g{transform-origin:50% 50%}
+.nv-logo-g .nv-ramo-bajo{transform-origin:50% 30%} .nv-logo-g .nv-luz{transform-origin:50% 50%}
+
+/* Brillo que recorre las letras (solo sobre el logo). */
+.nv-brillo-letras{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;
+  background:linear-gradient(105deg,transparent 42%,#ffffffd9 50%,transparent 58%) 140% 0/260% 100% no-repeat;
+  -webkit-mask:url(/assets/impar-logo-color.png) center/100% 100% no-repeat;mask:url(/assets/impar-logo-color.png) center/100% 100% no-repeat}
+@keyframes nv-barrido{0%{opacity:1;background-position:140% 0}100%{opacity:1;background-position:-40% 0}}
+@keyframes nv-barrido-cada{0%,82%{opacity:0;background-position:140% 0}83%{opacity:1;background-position:140% 0}100%{opacity:1;background-position:-40% 0}}
+
+/* Final: luces que titilan, estrella que brilla, bolas que se mecen y un brillo cada tanto. */
+.nv-logo-listo .nv-logo-g .nv-luz{animation:nv-luz 1.8s ease-in-out infinite;animation-delay:calc(var(--i) * -.37s)}
+.nv-logo-listo .nv-logo-g .nv-estrella-g{animation:nv-titila 3s ease-in-out infinite}
+.nv-logo-listo .nv-brillo-letras{animation:nv-barrido-cada 10s ease-in-out 2s infinite}
+@keyframes nv-luz{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+
+/* Animación de entrada del diseño «guirnalda». */
+.nv-logo-anima .nv-logo-g .nv-guirnalda-izq,.nv-logo-anima .nv-logo-g .nv-guirnalda-der{animation:nv-crecer .9s cubic-bezier(.3,1.3,.5,1) .7s both}
+.nv-logo-anima .nv-logo-g .nv-mono{animation:nv-mono-cae .8s cubic-bezier(.3,1.6,.5,1) 1.45s both}
+.nv-logo-anima .nv-logo-g .nv-estrella-g{animation:nv-estrella-sube 1s cubic-bezier(.3,1.5,.5,1) 1.9s both}
+.nv-logo-anima .nv-logo-g .nv-luz{animation:nv-encender .35s ease-out both;animation-delay:calc(2.4s + var(--i) * .06s)}
+.nv-logo-anima .nv-logo-g .nv-ramo-bajo{animation:nv-brotar .6s cubic-bezier(.3,1.6,.5,1) 2.5s both}
+.nv-logo-anima .nv-logo-g .nv-bola-colgante{animation:nv-cuelga 1.6s cubic-bezier(.3,1.2,.4,1) both;animation-delay:calc(2.7s + var(--i) * .15s)}
+.nv-logo-anima .nv-logo-g .nv-trazo-oro{animation-delay:3s}
+.nv-logo-anima .nv-brillo-letras{animation:nv-barrido 1.1s ease-in-out 3.4s both}
+@keyframes nv-crecer{from{transform:scaleX(0) scaleY(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes nv-mono-cae{0%{transform:translateY(-40px) scale(.3);opacity:0}60%{transform:translateY(4px) scale(1.12);opacity:1}100%{transform:none}}
+@keyframes nv-estrella-sube{0%{transform:translateY(40px) scale(0) rotate(-120deg);opacity:0}60%{transform:translateY(-4px) scale(1.4) rotate(12deg);opacity:1;filter:drop-shadow(0 0 12px #ffd45a)}100%{transform:none}}
+@keyframes nv-encender{from{opacity:0;transform:scale(0)}60%{opacity:1;transform:scale(1.8)}to{opacity:1;transform:none}}
 
 /* ---------- ingreso: encaje de ñandutí ---------- */
 .nv-nanduti{display:block;width:100%;height:100%}
@@ -111,8 +166,8 @@
 
 /* ---------- sin movimiento ---------- */
 @media(prefers-reduced-motion:reduce){
-  .nv-navidad .nv-copo,.nv-navidad .nv-copo *,.nv-navidad .nv-arbol *,.nv-navidad .nv-logo *,.nv-navidad .nv-encaje,.nv-navidad .logo-impar img,.nv-navidad .logo-impar .logo-tinta{animation:none!important}
+  .nv-navidad .nv-copo,.nv-navidad .nv-copo *,.nv-navidad .nv-arbol *,.nv-navidad .nv-logo *,.nv-navidad .nv-encaje,.nv-navidad .nv-brillo-letras,.nv-navidad .logo-impar img,.nv-navidad .logo-impar .logo-tinta{animation:none!important}
   .nv-copo{top:var(--y)} .nv-torbellino{display:none}
 }
-.fx-off .nv-copo,.fx-off .nv-copo *,.fx-off .nv-arbol *,.fx-off .nv-logo *,.fx-off .nv-encaje,.fx-off .logo-impar img,.fx-off .logo-impar .logo-tinta{animation:none!important}
+.fx-off .nv-copo,.fx-off .nv-copo *,.fx-off .nv-arbol *,.fx-off .nv-logo *,.fx-off .nv-encaje,.fx-off .nv-brillo-letras,.fx-off .logo-impar img,.fx-off .logo-impar .logo-tinta{animation:none!important}
 .fx-off .nv-copo{top:var(--y)} .fx-off .nv-torbellino{display:none}
