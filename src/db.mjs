@@ -45,7 +45,7 @@ export const MODULOS_DEF = ['negociaciones', 'contactos', 'comunicacion', 'calen
 
 export const FLAGS_DEF = [
   { k: 'efectos', t: 'Efectos visuales', d: 'Animaciones, transiciones y microinteracciones.', v: true },
-  { k: 'navidad', t: 'Decoración navideña', d: 'Copos de nieve en el ingreso y logo navideño en el menú, del 1 de diciembre al 6 de enero.', v: true },
+  { k: 'navidad', t: 'Decoración navideña', d: 'Copitos de nieve en el ingreso y gorro navideño en el logo, del 1 de diciembre al 6 de enero.', v: true },
   { k: 'aurora', t: 'Fondo animado', d: 'Luces difusas animadas detrás de la interfaz.', v: true },
   { k: 'animacionesPlus', t: 'Animaciones avanzadas', d: 'Confeti al ganar, pulso en tarjetas nuevas, transiciones de vista.', v: true },
   { k: 'temaClaro', t: 'Permitir tema claro', d: 'Habilita el selector de tema para los usuarios.', v: true },
