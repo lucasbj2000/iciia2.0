@@ -1,0 +1,51 @@
+/* IMPAR · Temporada navideña (html.nv-navidad, 1 dic – 6 ene; apagable en Funciones ON/OFF).
+   Ingreso: fondo de siempre con copitos de nieve. Logo con gorro en el ingreso y en el menú. */
+.nv-navidad{--nv-rojo:#D6281F; --nv-rojo-hondo:#9E1A14; --nv-verde-hondo:#2F8A2C; --nv-oro:#F2C14E}
+
+/* ---------- ingreso: copitos de nieve ---------- */
+.nv-nieve{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.nv-navidad #login > :not(.nv-nieve){position:relative;z-index:1}
+.nv-copo{position:absolute;left:var(--x);top:-28px;width:var(--t);height:var(--t);color:#98aec2;opacity:var(--o);animation:nv-cae var(--d) linear var(--r) infinite}
+.nv-copo:nth-child(3n){color:#bcd3a8}
+[data-tema="oscuro"] .nv-copo{color:#eef3f8}
+.nv-copo svg{display:block;width:100%;height:100%;animation:nv-gira calc(var(--d) * .6) linear infinite}
+@keyframes nv-cae{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(var(--a),52vh,0)}100%{transform:translate3d(0,106vh,0)}}
+@keyframes nv-gira{to{rotate:360deg}}
+
+/* ---------- gorro del logo (ingreso y menú) ---------- */
+.nv-logo{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2}
+.nv-gorro-tela{fill:var(--nv-rojo)}
+.nv-gorro-sombra{fill:var(--nv-rojo-hondo);opacity:.85}
+.nv-gorro-luz{fill:none;stroke:#ff8a80;stroke-width:5;stroke-linecap:round;opacity:.55}
+.nv-gorro-piel,.nv-pompon circle{fill:#fff;stroke:#dfe5ea;stroke-width:3}
+.nv-gorro-pelusa,.nv-pompon path{fill:none;stroke:#e1e7ec;stroke-width:3;stroke-linecap:round}
+.nv-destello{fill:var(--nv-oro);opacity:0}
+.nv-gorro,.nv-pompon,.nv-destello{transform-box:fill-box}
+.nv-gorro{transform-origin:40% 100%} .nv-pompon{transform-origin:50% 0} .nv-destello{transform-origin:50% 50%}
+
+/* Mientras espera a que el CRM aparezca, el gorro no se muestra. */
+.nv-logo-caja:not(.nv-logo-anima):not(.nv-logo-listo) .nv-logo{visibility:hidden}
+
+/* El gorro cae sobre la «R», rebota, y el pompón se balancea. */
+.nv-logo-anima .nv-gorro{animation:nv-gorro-cae 1s cubic-bezier(.25,1.4,.45,1) .25s both}
+.nv-logo-anima .nv-pompon{animation:nv-pompon 1.6s ease-out 1s both}
+.nv-logo-anima .nv-destello{animation:nv-destello 1.2s ease-out both;animation-delay:calc(1.3s + var(--i) * .15s)}
+.nv-logo-anima img,.nv-logo-anima .logo-tinta{animation:nv-salto .6s cubic-bezier(.3,1.6,.5,1) .95s both}
+@keyframes nv-gorro-cae{0%{transform:translateY(-160%) rotate(-40deg);opacity:0}45%{opacity:1}70%{transform:translateY(6%) rotate(8deg) scale(1.04,.94)}85%{transform:rotate(-3deg)}100%{transform:none}}
+@keyframes nv-pompon{0%{transform:rotate(0)}25%{transform:rotate(26deg)}50%{transform:rotate(-16deg)}75%{transform:rotate(8deg)}100%{transform:none}}
+@keyframes nv-salto{0%{transform:none}40%{transform:scale(1.03,.96)}100%{transform:none}}
+@keyframes nv-destello{0%,100%{opacity:0;transform:scale(.3)}40%{opacity:1;transform:scale(1) rotate(45deg)}}
+
+/* Después: el pompón se mece de vez en cuando y aparece algún destello. */
+.nv-logo-listo .nv-pompon{animation:nv-mece-pompon 6s ease-in-out infinite}
+.nv-logo-listo .nv-destello{animation:nv-destello-cada 7s ease-in-out infinite;animation-delay:calc(var(--i) * 2.3s)}
+@keyframes nv-mece-pompon{0%,70%,100%{transform:none}78%{transform:rotate(14deg)}86%{transform:rotate(-8deg)}93%{transform:rotate(3deg)}}
+@keyframes nv-destello-cada{0%,80%,100%{opacity:0;transform:scale(.3)}88%{opacity:1;transform:scale(1) rotate(45deg)}}
+
+/* ---------- sin movimiento ---------- */
+@media(prefers-reduced-motion:reduce){
+  .nv-navidad .nv-copo,.nv-navidad .nv-copo *,.nv-navidad .nv-logo *,.nv-navidad .logo-impar img,.nv-navidad .logo-impar .logo-tinta{animation:none!important}
+  .nv-copo{top:var(--y)}
+}
+.fx-off .nv-copo,.fx-off .nv-copo *,.fx-off .nv-logo *,.fx-off .logo-impar img,.fx-off .logo-impar .logo-tinta{animation:none!important}
+.fx-off .nv-copo{top:var(--y)}

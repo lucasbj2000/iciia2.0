@@ -255,6 +255,7 @@ export function aplicarTema() {
   if (m) m.content = S.tema === 'oscuro' ? '#0f1115' : '#f4f6fa';
 }
 export function aplicarFX() {
+  import('./navidad.js').then(m => m.aplicarNavidad()).catch(() => {});
   document.body.classList.toggle('fx-off', !fx('efectos'));
   $('#aurora').style.display = (fx('efectos') && fx('aurora')) ? '' : 'none';
   $('#noti-btn').hidden = !fx('notificaciones');

@@ -27,6 +27,9 @@ import { revisarJornada, iniciarJornada } from './jornada.js';
 import { iniciarInicioAcceso } from './inicio-acceso.js';
 import { cargarNotas, cargarCambiosNeg } from './colaboracion.js';
 
+// Decoración de temporada también en la pantalla de ingreso.
+import('./navidad.js').then(m => m.aplicarNavidad()).catch(() => {});
+
 iniciarViewport();
 mejorarContrasenas($('#login'));
 iniciarInicioAcceso();
