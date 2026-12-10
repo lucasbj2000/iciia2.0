@@ -8,7 +8,9 @@ import { contactosDeCloud, textoContactos } from '../contactos-compartidos-impar
 import { contenidoCloud, textoAdjuntoFallido, textoAnuncio, textoReaccion, textoAdjuntoMeta } from '../contenido-whatsapp-impar.mjs';
 import { API, traducirError } from '../redes-sociales-impar.mjs';
 import { q } from '../db.mjs';
-import { guardarDesdeUrl, urlPublica } from '../archivos.mjs';
+import { guardarDesdeUrl, urlPublica, MEDIA_DIR } from '../archivos.mjs';
+import { readFile } from 'node:fs/promises';
+import { join, basename } from 'node:path';
 import { resolverToken } from '../meta-secretos-impar.mjs';
 import { encolarWebhookMeta, drenarWebhooksMeta } from '../meta-webhooks-impar.mjs';
 import { procesarLlamadasCloud, estadoDeLlamada, esRespuestaPermiso, respuestaPermiso } from '../llamadas-wa-impar.mjs';
@@ -306,6 +308,52 @@ async function nombrePerfil(id, canal, tipo) {
 }
 
 /* ---------- ENVÍO ---------- */
+/* ---- Adjuntos por id (Cloud API) ----
+ * Enviar con { link } obliga a Meta a descargar el archivo desde PUBLIC_URL; si no puede
+ * (bloqueo, redirección, certificado, tipo de contenido) el mensaje vuelve como 131053
+ * "el archivo no es válido para WhatsApp". Subirlo primero a /media evita ese paso. */
+const MIME_WA = {
+  image: ['image/jpeg', 'image/png'],
+  video: ['video/mp4', 'video/3gpp'],
+  audio: ['audio/aac', 'audio/amr', 'audio/mpeg', 'audio/mp4', 'audio/ogg'],
+};
+const mediaSubida = new Map(); // `${phone_number_id}:${archivo}` → { id, vence }
+export function mimeParaCloud(mime, k) {
+  const m = String(mime || '').split(';')[0].trim().toLowerCase();
+  if (k === 'image' && (m === 'image/jpg' || m === 'image/pjpeg')) return 'image/jpeg';
+  if (k === 'audio' && m === 'audio/webm') return null;
+  if (MIME_WA[k] && !MIME_WA[k].includes(m)) return null;
+  return m || null;
+}
+export async function subirMediaCloud({ token, phone_number_id }, adjunto, k, { leer = readFile, fetchFn = fetch } = {}) {
+  try {
+    if (!adjunto?.archivo || !token || !phone_number_id) return null;
+    const clave = `${phone_number_id}:${adjunto.archivo}`;
+    const cache = mediaSubida.get(clave);
+    if (cache && cache.vence > Date.now()) return cache.id;
+    const mime = mimeParaCloud(adjunto.mime, k);
+    if (!mime) { console.warn(`[wa-api] ${adjunto.archivo}: formato ${adjunto.mime} no admitido como ${k}; se envía por enlace`); return null; }
+    const rel = String(adjunto.url || '').replace(/^\/media\//, '');
+    const bin = await leer(join(MEDIA_DIR, rel || adjunto.archivo));
+    const form = new FormData();
+    form.append('messaging_product', 'whatsapp');
+    form.append('type', mime);
+    form.append('file', new Blob([bin], { type: mime }), basename(adjunto.nombre || adjunto.archivo));
+    const r = await fetchFn(`${WA_API}/${phone_number_id}/media`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.id) { console.warn(`[wa-api] subida de ${adjunto.archivo} rechazada:`, j.error?.message || r.status); return null; }
+    // Meta conserva el archivo 30 días; se reutiliza por 7 para no depender del límite.
+    mediaSubida.set(clave, { id: j.id, vence: Date.now() + 7 * 864e5 });
+    if (mediaSubida.size > 500) mediaSubida.delete(mediaSubida.keys().next().value);
+    return j.id;
+  } catch (e) {
+    console.warn(`[wa-api] no se pudo subir ${adjunto?.archivo} a Meta:`, e.message);
+    return null;
+  }
+}
+
 export async function enviarWhatsAppAPI(canal, destino, texto, adjunto, opciones = {}) {
   const { phone_number_id } = canal.config || {};
   const token = resolverToken(canal.config?.token);
@@ -336,7 +384,10 @@ export async function enviarWhatsAppAPI(canal, destino, texto, adjunto, opciones
     if (!/^https:/.test(link)) throw new Error('PUBLIC_URL debe ser HTTPS para enviar adjuntos por Cloud API');
     const CLAVE = { imagen: 'image', video: 'video', audio: 'audio', documento: 'document' };
     const k = CLAVE[adjunto.tipo] || 'document';
-    const cuerpo = { type: k, [k]: { link } };
+    // Se sube el archivo a Meta y se envía por id: no depende de que Meta pueda descargar
+    // la URL pública (firewall, proxy o dominio). Si la subida falla, se usa el enlace.
+    const mediaId = await subirMediaCloud({ token, phone_number_id }, adjunto, k);
+    const cuerpo = { type: k, [k]: mediaId ? { id: mediaId } : { link } };
     if (k !== 'audio' && texto) cuerpo[k].caption = texto;
     if (k === 'document') cuerpo[k].filename = adjunto.nombre;
     const res = await post(cuerpo);
