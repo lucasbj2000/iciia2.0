@@ -171,6 +171,8 @@ jobs:
           node-version: '22'
       - name: Instalar cliente PostgreSQL
         run: npm ci --omit=dev
+      - name: Cloud API · adjuntos subidos a Meta y enviados por id
+        run: node scripts/test-wa-api-adjuntos-id-impar.mjs
       - name: Verificar parche offline de Baileys 6.7.24 compilado
         run: |
           node scripts/patch-baileys-recepcion.mjs
