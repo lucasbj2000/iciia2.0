@@ -16,6 +16,7 @@ import { guardarBuffer, MEDIA_DIR } from '../archivos.mjs';
 import { guardarOriginal, recuperarOriginal } from '../wa-reintentos.mjs';
 import { crearCacheContadorReintentos } from '../wa-cache-reintentos.mjs';
 import { registrarActualizacionImpar } from '../wa-entregas-impar.mjs';
+import { confirmarAvisosEstado } from '../wa-estado-ack.mjs';
 import { registrarParejaWA, parejaDesdeEventoWA, validarParejaWA, rutaParaEnvioWA, resolverRemitenteWA,
   modoDesdeEventoWA, registrarModoEntranteWA, registrarReintentoWA, telefonoAStringJid } from '../wa-identidades-impar.mjs';
 import { usuarioSignal, sesionesDeUsuarios, registrarFalla } from '../wa-cifrado-impar.mjs';
@@ -132,7 +133,7 @@ export async function iniciar(canal) {
     S.pendientesIniciales=true;
     // Observar antes del descifrado y de messages.upsert, sin registrar
     // identificadores, contenido, teléfonos ni material Signal.
-    const transporte = { nodos:0, cifrados:0, noDisponibles:0, msmsg:0, erroresCola:0 };
+    const transporte = { nodos:0, cifrados:0, noDisponibles:0, msmsg:0, erroresCola:0, estados:0, estadosFallidos:0 };
     sock.ws?.on('CB:message', node => {
       if(S.sock!==sock)return;
       transporte.nodos++;
@@ -145,6 +146,13 @@ export async function iniciar(canal) {
       }
     });
     sock.ev.on('impar.recepcion.error',()=>{if(S.sock===sock)transporte.erroresCola++;});
+    // WhatsApp retiene la entrega detrás de cada aviso <status> sin confirmar
+    // (corte cada ~50 min y sesión «sorda» tras reconectar). Confirmarlo como Baileys 7.
+    const dejarDeConfirmar=confirmarAvisosEstado(sock,{
+      vigente:()=>S.sock===sock,
+      alConfirmar:()=>{transporte.estados++;},
+      alFallar:e=>{transporte.estadosFallidos++;console.warn('[wa:estado] No se pudo confirmar un aviso de estado:',e?.message||e);}
+    });
     // Recibo «retry»: el teléfono del cliente no pudo descifrar un mensaje nuestro
     // («Esperando mensaje»). Baileys ya lo reintenta; acá se anota para que los
     // próximos envíos usen la otra ruta verificada (número ↔ LID). Sin datos personales en logs.
@@ -180,7 +188,7 @@ export async function iniciar(canal) {
       if (S.edicionesPorUpdate || S.protocolosVistos?.size || S.edicionesIgnoradas?.size)
         console.log(`[wa:ediciones] por_update=${S.edicionesPorUpdate||0} protocolos=${mapa(S.protocolosVistos)} ignoradas=${mapa(S.edicionesIgnoradas)}`);
       if (S.tiposNoAdmitidos?.size) console.log(`[wa:no_admitidos] ${[...S.tiposNoAdmitidos].map(([t,n])=>t+':'+n).join(' ')}`);
-      console.log(`[wa:transporte] nodos=${transporte.nodos} cifrados=${transporte.cifrados} no_disponibles=${transporte.noDisponibles} msmsg=${transporte.msmsg} errores_cola=${transporte.erroresCola} no_descifrados_por_cliente=${S.reintentosCifrado||0}`);
+      console.log(`[wa:transporte] nodos=${transporte.nodos} cifrados=${transporte.cifrados} no_disponibles=${transporte.noDisponibles} msmsg=${transporte.msmsg} errores_cola=${transporte.erroresCola} no_descifrados_por_cliente=${S.reintentosCifrado||0} estados_confirmados=${transporte.estados} estados_fallidos=${transporte.estadosFallidos}`);
     },60000);
     estadoRecepcion.unref?.();
     // Si el servidor de WhatsApp no termina el lote offline, Baileys 6.7.24
@@ -193,7 +201,7 @@ export async function iniciar(canal) {
         S.pendientesIniciales=false;
         cancelarVigilancia();
       }
-      if(u.connection==='close'){cancelarVigilancia();detenerVigilancia();clearInterval(estadoRecepcion);}
+      if(u.connection==='close'){cancelarVigilancia();detenerVigilancia();dejarDeConfirmar();clearInterval(estadoRecepcion);}
       if(u.connection!=='open')return;
       cancelarVigilancia();
       timerBuffer=setTimeout(()=>{

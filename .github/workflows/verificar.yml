@@ -67,6 +67,8 @@ jobs:
         run: node scripts/test-tiempo-real-impar.mjs
       - name: Verificar recuperación Signal de mensajes WhatsApp
         run: node scripts/test-wa-reintentos.mjs
+      - name: WhatsApp normal confirma avisos de estado
+        run: node scripts/test-wa-estado-ack-impar.mjs
       - name: Comprobar ACK de entrega sin duplicar ni falsear enviados
         run: node scripts/test-wa-entregas-impar.mjs
       - name: Probar direccionamiento PN/LID por contacto sin reenvíos
