@@ -238,7 +238,9 @@ export async function vistaInicio() {
   S.negociaciones = negs;
   const mias = S.usuario.rol === 'agente' ? negs : negs.filter(n => n.agente_id === S.usuario.id);
   const base = mias.length || S.usuario.rol === 'agente' ? mias : negs;
-  const espera = base.filter(n => n.etapa === 'espera').sort((a, b) => new Date(a.entrada_etapa) - new Date(b.entrada_etapa));
+  // Un cliente nuevo que escribió y nadie contestó también espera respuesta: el tablero ya
+  // los marca a los dos con «Sin respuesta» / «Espera» (urgencia en tarjeta-impar.js).
+  const espera = base.filter(esperaRespuesta).sort((a, b) => new Date(a.entrada_etapa || a.creado) - new Date(b.entrada_etapa || b.creado));
   const seguir = base.filter(n => n.etapa === 'contactado');
   const ganadasSem = (sem?.negociaciones || []).filter(n => n.etapa === 'ganado' && (S.usuario.rol !== 'agente' || n.agente_id === S.usuario.id));
   const yo = sem?.tiempos?.personas?.find(p => p.id === S.usuario.id);
@@ -252,7 +254,7 @@ export async function vistaInicio() {
       <div class="inicio-acc"><button class="btn" id="in-sig" ${espera.length ? '' : 'disabled'}>${ic('responder')} Responder al siguiente</button>
         <button class="btn ghost" id="in-tab">${ic('tablero')} Ir al tablero</button></div></header>
     <div class="inicio-kpis">
-      ${kpi('Esperando respuesta', espera.length, espera.length ? `El más antiguo, hace ${ago(espera[0].entrada_etapa)}` : 'Ninguno', espera.length ? 'warn' : 'ok')}
+      ${kpi('Esperando respuesta', espera.length, espera.length ? `El más antiguo, hace ${ago(espera[0].entrada_etapa || espera[0].creado)}` : 'Ninguno', espera.length ? 'warn' : 'ok')}
       ${kpi('En seguimiento', seguir.length, 'Contactados sin respuesta todavía', '')}
       ${kpi('Ventas de la semana', ganadasSem.length, ganadasSem.length ? gs(ganadasSem.reduce((s, n) => s + Number(n.monto_cierre || 0), 0)) : 'Todavía ninguna', 'ok')}
       ${kpi(yo ? 'Tu respuesta promedio' : 'Respuesta del equipo', minTxt((yo || equipo)?.promedio), yo && equipo?.promedio ? (yo.promedio <= equipo.promedio ? 'Más rápido que el promedio del equipo' : 'El equipo responde un poco más rápido') : 'Esta semana, en horario laboral', '')}
@@ -273,8 +275,10 @@ export async function vistaInicio() {
   if (!reducido()) $$('.inicio-kpi b[data-n]').forEach(contar);
 }
 const kpi = (t, v, sub, tono) => `<div class="inicio-kpi pliego ${tono}"><span>${t}</span><b ${typeof v === 'number' ? `data-n="${v}"` : ''}>${v}</b><small>${esc(sub)}</small></div>`;
+/** Clientes que esperan respuesta: nuevo contacto sin responder o en espera (mismo criterio que el tablero). */
+export const esperaRespuesta = n => n.etapa === 'nuevo' || n.etapa === 'espera';
 const fila = n => `<li><button type="button" data-in-neg="${n.id}"><span class="avatar sm">${esc(iniciales(nombreLegible(n.cliente) || '?'))}</span>
-  <span class="il-t"><b>${esc(nombreLegible(n.cliente) || n.tel || '—')}</b><small>${esc(n.agente_nombre || 'Sin asignar')} · hace ${ago(n.entrada_etapa)}</small></span>${ic('flecha-der')}</button></li>`;
+  <span class="il-t"><b>${esc(nombreLegible(n.cliente) || n.tel || '—')}</b><small>${n.etapa === 'nuevo' ? 'Nuevo contacto · ' : ''}${esc(n.agente_nombre || 'Sin asignar')} · hace ${ago(n.entrada_etapa || n.creado)}</small></span>${ic('flecha-der')}</button></li>`;
 function contar(el) {
   const fin = Number(el.dataset.n); if (!fin) return;
   const t0 = performance.now();

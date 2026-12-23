@@ -14,3 +14,16 @@ assert.ok(leer('public/js/sala-control.js').includes('raiz.dataset.momento'), 'S
 assert.ok(css.includes('prefers-reduced-motion') && css.includes('body.modal-open #barra-movil') && leer('public/index.html').includes('/experiencia.css?v='), 'Estilos cargados y movimiento reducido respetado');
 assert.ok(ficha.includes('hojaAccionesHTML(n)') && ficha.includes('cuerpo.departamento = JSON.parse') && leer('src/routes/negociaciones.mjs').includes('departamento?.sucursal'), 'Transferir a persona o departamento y cerrar desde la hoja');
 console.log('✔ IMPAR: experiencia visual (papel, urgencia, Ctrl+K, móvil de pulgar, foco, Inicio y sala día/noche).');
+
+// El inicio cuenta como «esperando respuesta» a los nuevos contactos sin responder,
+// igual que el tablero (caso: cliente nuevo 3 h sin respuesta y el inicio decía «Nadie esperando»).
+{
+  const { readFileSync: leer } = await import('node:fs');
+  const exp = leer(new URL('../public/js/experiencia.js', import.meta.url), 'utf8');
+  const { default: assertNI } = await import('node:assert/strict');
+  assertNI.match(exp, /export const esperaRespuesta = n => n\.etapa === 'nuevo' \|\| n\.etapa === 'espera';/);
+  assertNI.match(exp, /const espera = base\.filter\(esperaRespuesta\)/);
+  const tarjeta = leer(new URL('../public/js/tarjeta-impar.js', import.meta.url), 'utf8');
+  assertNI.match(tarjeta, /if \(n\.etapa !== 'nuevo' && n\.etapa !== 'espera'\) return null;/, 'el tablero usa el mismo criterio');
+  console.log('✔ IMPAR: el inicio cuenta los nuevos contactos sin responder como clientes esperando.');
+}
