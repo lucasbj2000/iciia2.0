@@ -101,6 +101,12 @@ try {
   const ref6 = await t.marcar('+595981000888'); await espera(700);
   assert.equal((await ctl('/estado')).intentos.length, 4);
   assert.equal(fin(ref6).falla, true); assert.match(fin(ref6).motivo, /ruta de salida para el interno 801/);
+  // Igual si la central reproduce una locución antes de rechazar (183 y después 404)
+  await ctl('/ruta?' + new URLSearchParams({ patron: '^595', demora: '200', locucion: '150' }));
+  const ref8 = await t.marcar('+595981000888'); await espera(1300);
+  assert.equal((await ctl('/estado')).intentos.at(-1), '595981000888');
+  assert.ok(ev.some(e => e[0] === 'estado' && e[1].ref === ref8 && e[1].estado === 'active'), 'la locución no frena el cambio de formato');
+  await t.cortar(ref8); await espera(300);
   // Ocupado y sin permiso no se reintentan con otro formato
   for (const [codigo, falla, re] of [[486, false, /ocupado/], [403, true, /no le permite/], [503, true, /troncal/]]) {
     await ctl('/ruta?' + new URLSearchParams({ patron: '^nada$', codigo }));

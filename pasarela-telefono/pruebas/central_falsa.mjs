@@ -5,7 +5,7 @@
  * - Control por HTTP en 127.0.0.1:PUERTO_CONTROL:
  *     /llamar?num=0981000222  → la central llama al interno registrado
  *     /cortar                 → la central corta la llamada en curso
- *     /ruta?patron=^981&codigo=404&demora=1500 → qué números acepta, con qué código rechaza el resto y cuánto suena
+ *     /ruta?patron=^981&codigo=404&demora=1500&locucion=300 → qué números acepta, con qué código rechaza el resto y cuánto suena
  *     /estado                 → JSON con registro, llamada y audio recibido
  * Uso: SIP_PUERTO=5070 CONTROL=5071 USUARIO=801 CLAVE=secreta node central_falsa.mjs
  */
@@ -22,7 +22,7 @@ const azar = () => crypto.randomBytes(6).toString('hex');
 const sock = dgram.createSocket('udp4');
 const st = { registrado: false, contacto: null, llamada: null, rtpRecibidos: 0, marcado: null, registros: 0, autenticaciones: 0 };
 const nonces = new Set();
-const ruta = { patron: /./, codigo: 404, demora: 1500 }; const intentos = [];
+const ruta = { patron: /./, codigo: 404, demora: 1500, locucion: 0 }; const intentos = [];
 const uno = (m, k) => m.h[k]?.[0] || '';
 const log = m => console.log('[central falsa] ' + m);
 
@@ -90,7 +90,12 @@ sock.on('message', async (b, r) => {
       return responder(m, r, 407, 'Proxy Authentication Required', [`Proxy-Authenticate: ${desafio()}`], '', azar());
     }
     st.marcado = (/sip:([^@]+)@/.exec(m.uri) || [])[1]; intentos.push(st.marcado);
-    if (!ruta.patron.test(st.marcado)) { st.llamada = null; return responder(m, r, ruta.codigo, 'Rechazada', [], '', azar()); }
+    if (!ruta.patron.test(st.marcado)) { 
+      // Como una central real: primero una locución (183 con audio) y recién después el rechazo.
+      const t = azar(); st.llamada = null;
+      if (ruta.locucion) { responder(m, r, 183, 'Session Progress', [], sdp(await puertoRTP()), t); await new Promise(ok => setTimeout(ok, ruta.locucion)); }
+      return responder(m, r, ruta.codigo, 'Rechazada', [], '', t);
+    }
     const tag = azar(), s = leerSDP(m.cuerpo);
     st.llamada = { id: uno(m, 'call-id'), estado: 'sonando', saliente: true, r, from: uno(m, 'from'), tag };
     responder(m, r, 100, 'Trying');
@@ -128,7 +133,7 @@ http.createServer(async (req, res) => {
       `Call-ID: ${ll.id}`, 'CSeq: 2 BYE', 'Content-Length: 0', '', ''].join('\r\n'), dest.port, dest.address);
     st.llamada = null; pararRTP();
   }
-  if (u.pathname === '/ruta') { ruta.patron = new RegExp(u.searchParams.get('patron') || '.'); ruta.codigo = +(u.searchParams.get('codigo') || 404); ruta.demora = +(u.searchParams.get('demora') || 1500); intentos.length = 0; }
+  if (u.pathname === '/ruta') { ruta.patron = new RegExp(u.searchParams.get('patron') || '.'); ruta.codigo = +(u.searchParams.get('codigo') || 404); ruta.demora = +(u.searchParams.get('demora') || 1500); ruta.locucion = +(u.searchParams.get('locucion') || 0); intentos.length = 0; }
   res.setHeader('Content-Type', 'application/json');
   res.end(JSON.stringify({ ...st, intentos, contacto: !!st.contacto, llamada: st.llamada && { estado: st.llamada.estado, saliente: !!st.llamada.saliente } }));
 }).listen(CONTROL, '127.0.0.1');

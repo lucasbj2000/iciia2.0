@@ -314,6 +314,7 @@ export class TelefoniaSIP extends EventEmitter {
       if (ll.terminada) return this.cancelar(ll); // se cortó antes de que la central contestara
       if (msg.codigo === 180 || msg.codigo === 183) {
         const s = leerSDP(msg.cuerpo); if (s) ll.rtp.destino(s.ip, s.puerto, s.pt);
+        if (msg.codigo === 180) ll.timbro = true; // 183 puede ser solo una locución de la central («no se puede completar…»)
         if (!ll.sono) { ll.sono = true; this.emit('estado', { ref: ll.id, estado: 'alerting' }); }
       }
     } });
@@ -346,7 +347,7 @@ export class TelefoniaSIP extends EventEmitter {
     }
     if (ll.terminada) return this.finalizar(ll);
     this.aviso(`La central respondió ${fin.codigo} ${fin.razon} (formato ${ll.destinos[ll.intento].formato}).`);
-    if (SIN_RUTA.includes(fin.codigo) && !ll.sono && ll.intento + 1 < ll.destinos.length) {
+    if (SIN_RUTA.includes(fin.codigo) && !ll.timbro && ll.intento + 1 < ll.destinos.length) {
       // No hay ruta para el número escrito así: se prueba el siguiente formato, como un pedido nuevo.
       ll.intento++; ll.tagLocal = azar(6); ll.cseq++; ll.provisoria = false; this.apuntar(ll);
       return this.invitar(ll);
