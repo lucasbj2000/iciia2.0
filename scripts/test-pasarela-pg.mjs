@@ -118,6 +118,13 @@ try {
   assert.equal(recibido[yo.id].at(-1).estado, 'sonando_cliente');
   await P.eventoPasarela(pas, { tipo: 'fin', call_id: s1.call_id });
   assert.equal((await q('SELECT estado FROM llamadas_wa_impar WHERE call_id=$1', [s1.call_id])).rows[0].estado, 'sin_respuesta');
+  /* 6b) La central no la pudo sacar: queda «fallida» con el motivo, no «sin respuesta» */
+  const s2 = await P.llamarTel(E, yo, { tel: '0981 000 111' });
+  await P.eventoPasarela(pas, { tipo: 'estado', call_id: s2.call_id, estado: 'dialing' });
+  assert.equal((await q('SELECT estado FROM llamadas_wa_impar WHERE call_id=$1', [s2.call_id])).rows[0].estado, 'llamando', 'marcar no es sonar');
+  await P.eventoPasarela(pas, { tipo: 'error', call_id: s2.call_id, mensaje: 'La central no tiene una ruta de salida' });
+  assert.deepEqual((await q('SELECT estado,error FROM llamadas_wa_impar WHERE call_id=$1', [s2.call_id])).rows[0], { estado: 'fallida', error: 'La central no tiene una ruta de salida' });
+  assert.equal(recibido[yo.id].at(-1).estado, 'fallida'); assert.match(recibido[yo.id].at(-1).motivo, /ruta de salida/);
   await assert.rejects(() => P.llamarTel(E, yo, { tel: 'abc' }), e => e.status === 422);
   await assert.rejects(() => P.eventoPasarela(pas, { tipo: 'oferta', call_id: 'tel.' + randomUUID(), sdp }), e => e.status === 404, 'otra llamada no se acepta');
 

@@ -83,6 +83,31 @@ export function numeroCentral(n, { prefijoSalida = '', prefijoInternacional = '0
   }
   return prefijoSalida + r;
 }
+/** Formatos a intentar, en orden: el preferido y, si la central no tiene ruta para ese, los demás.
+ *  «00» nunca se prueba solo (saldría como llamada internacional). Solo cambia para números de Paraguay. */
+export function destinosCentral(n, prefijos = {}, probar = true) {
+  const preferido = prefijos.formato || 'local', lista = [];
+  const orden = probar ? [preferido, ...FORMATOS.filter(f => f !== preferido && f !== '00')] : [preferido];
+  for (const formato of orden) {
+    const destino = numeroCentral(n, { ...prefijos, formato });
+    if (!lista.some(x => x.destino === destino)) lista.push({ formato, destino });
+  }
+  return lista;
+}
+/** Por qué no salió una llamada, en palabras. `falla` distingue un problema de la central de un cliente que no atiende. */
+export function motivoSIP(codigo, interno = '') {
+  const i = interno ? `el interno ${interno}` : 'este interno';
+  if (codigo === 486 || codigo === 600) return { falla: false, texto: 'El número está ocupado.' };
+  if (codigo === 408 || codigo === 480 || codigo === 487) return { falla: false, texto: 'El cliente no atendió o tiene el teléfono apagado.' };
+  if (codigo === 603) return { falla: false, texto: 'La llamada fue rechazada.' };
+  if (codigo === 404 || codigo === 484 || codigo === 604) return { falla: true, texto: `La central no tiene una ruta de salida para ${i} (${codigo}). Hay que habilitarla en las rutas salientes de la central.` };
+  if (codigo === 401 || codigo === 407) return { falla: true, texto: `La central rechazó la contraseña de ${i} al llamar (${codigo}).` };
+  if (codigo === 403) return { falla: true, texto: `La central no le permite a ${i} hacer llamadas externas (403). Hay que darle el permiso en la central.` };
+  if (codigo === 488 || codigo === 606 || codigo === 415) return { falla: true, texto: `La central no aceptó el audio G.711 de la pasarela (${codigo}).` };
+  if (codigo === 500 || codigo === 502 || codigo === 503 || codigo === 504) return { falla: true, texto: `La central no pudo sacar la llamada: la línea o troncal no está disponible (${codigo}).` };
+  return { falla: true, texto: `La central no completó la llamada (${codigo}).` };
+}
+const SIN_RUTA = [404, 484, 604];
 
 function ipLocal() {
   for (const lista of Object.values(os.networkInterfaces())) for (const i of lista || []) if (i.family === 'IPv4' && !i.internal) return i.address;
@@ -97,6 +122,8 @@ export class TelefoniaSIP extends EventEmitter {
     this.ip = c.ipPublica || ipLocal(); this.puertoContacto = this.puertoLocal;
     this.rtpDesde = +(c.rtpDesde || 40000); this.rtpHasta = +(c.rtpHasta || 40100);
     this.prefijos = { prefijoSalida: c.prefijoSalida || '', prefijoInternacional: c.prefijoInternacional || '00', formato: FORMATOS.includes(String(c.formato || '').toLowerCase()) ? String(c.formato).toLowerCase() : 'local' };
+    this.probarFormatos = !/^(no|0|false)$/i.test(String(c.probarFormatos ?? ''));
+    this.maxTimbre = +(c.maxTimbre || 120000); // cuánto se deja sonar una saliente
     this.expira = +(c.expira || 300);
     this.ag = null; // «registrado» (mismo nombre que la telefonía por Bluetooth)
     this.trans = new Map(); this.llamadas = new Map(); this.cseqReg = 0; this.callIdReg = azar(12) + '@impar';
@@ -124,7 +151,7 @@ export class TelefoniaSIP extends EventEmitter {
     return l.join('\r\n');
   }
   /** Transacción cliente: reintenta por UDP y resuelve con la respuesta final (y avisa las provisorias). */
-  pedir(texto, branch, { invite = false, provisoria = () => {}, destino } = {}) {
+  pedir(texto, branch, { invite = false, provisoria = () => {}, destino, maxTimbre = 0 } = {}) {
     return new Promise(ok => {
       const tr = { ok, provisoria, invite, intervalo: T1, recibio: false, destino };
       const reenviar = () => {
@@ -133,7 +160,10 @@ export class TelefoniaSIP extends EventEmitter {
         tr.intervalo = invite ? tr.intervalo * 2 : Math.min(tr.intervalo * 2, T2);
         tr.timer = setTimeout(reenviar, tr.intervalo);
       };
-      tr.limite = setTimeout(() => { clearTimeout(tr.timer); this.trans.delete(branch); ok(null); }, 32000);
+      const vencer = () => { clearTimeout(tr.timer); this.trans.delete(branch); ok(null); };
+      tr.limite = setTimeout(vencer, 32000);
+      // Una vez que la central avisa que está llamando, los 32 s ya no corren: manda el tiempo de timbre.
+      tr.extender = () => { if (!maxTimbre) return; tr.extender = () => {}; clearTimeout(tr.limite); tr.limite = setTimeout(vencer, maxTimbre); };
       this.trans.set(branch, tr); reenviar();
     });
   }
@@ -188,7 +218,7 @@ export class TelefoniaSIP extends EventEmitter {
       if (rec && rport && (rec !== this.ip || +rport !== this.puertoContacto)) { this.ip = rec; this.puertoContacto = +rport; }
       const tr = this.trans.get(branch);
       if (!tr) { if (msg.codigo >= 200 && msg.codigo < 300 && cseqMet(msg) === 'INVITE') this.reAck(msg); return; }
-      if (msg.codigo < 200) { tr.recibio = true; clearTimeout(tr.timer); tr.provisoria(msg); return; }
+      if (msg.codigo < 200) { tr.recibio = true; clearTimeout(tr.timer); tr.extender(); tr.provisoria(msg); return; }
       clearTimeout(tr.timer); clearTimeout(tr.limite); this.trans.delete(branch); tr.ok(msg);
       return;
     }
@@ -255,36 +285,45 @@ export class TelefoniaSIP extends EventEmitter {
   async marcar(numero) {
     await this.abrir();
     if (!this.ag) throw new Error('La pasarela no está registrada en la central.');
-    const destino = numeroCentral(numero, this.prefijos);
-    if (!/^\+?\d{3,20}$/.test(destino)) throw new Error('Número inválido para la central.');
+    const destinos = destinosCentral(numero, { ...this.prefijos, formato: this.formatoBueno || this.prefijos.formato }, this.probarFormatos);
+    if (!/^\+?\d{3,20}$/.test(destinos[0].destino)) throw new Error('Número inválido para la central.');
     const id = azar(12) + '@impar';
-    const ll = { id, direccion: 'saliente', tagLocal: azar(6), cseq: 1, uri: `sip:${destino}@${this.dominio}` };
-    ll.desde = `<sip:${this.usuario}@${this.dominio}>;tag=${ll.tagLocal}`; ll.hacia = `<${ll.uri}>`;
+    const ll = { id, direccion: 'saliente', tagLocal: azar(6), cseq: 1, destinos, intento: 0 };
+    this.apuntar(ll);
     ll.rtp = new SesionRTP({ ip: this.ip, desde: this.rtpDesde, hasta: this.rtpHasta, log: m => this.aviso(m) });
     const p = await ll.rtp.abrir();
     ll.sdpLocal = sdp({ ip: this.ip, puerto: p });
     this.llamadas.set(id, ll);
     this.emit('llamada', { ref: id, estado: 'dialing' });
-    this.invitar(ll).catch(e => { this.aviso('SIP: ' + e.message); this.finalizar(ll); });
+    this.invitar(ll).catch(e => { this.aviso('SIP: ' + e.message); this.finalizar(ll, { falla: true, texto: 'Error de la pasarela al llamar.' }); });
     return id;
   }
+  /** Prepara el INVITE para el formato de número que toca. */
+  apuntar(ll) {
+    ll.uri = `sip:${ll.destinos[ll.intento].destino}@${this.dominio}`;
+    ll.desde = `<sip:${this.usuario}@${this.dominio}>;tag=${ll.tagLocal}`; ll.hacia = `<${ll.uri}>`;
+  }
   async invitar(ll, auth = null, intento = 0) {
-    const branch = 'z9hG4bK' + azar(8); ll.branchInv = branch; ll.cseqInv = ll.cseq;
-    const texto = this.armar(`INVITE ${ll.uri} SIP/2.0`, [`Via: ${this.via(branch)}`, 'Max-Forwards: 70', `From: ${ll.desde}`, `To: ${ll.hacia}`,
+    const branch = 'z9hG4bK' + azar(8); ll.branchInv = branch; ll.cseqInv = ll.cseq; ll.viaInv = this.via(branch); ll.cancelada = false;
+    const texto = this.armar(`INVITE ${ll.uri} SIP/2.0`, [`Via: ${ll.viaInv}`, 'Max-Forwards: 70', `From: ${ll.desde}`, `To: ${ll.hacia}`,
       `Call-ID: ${ll.id}`, `CSeq: ${ll.cseq} INVITE`, `Contact: ${this.contacto()}`, 'Allow: INVITE, ACK, CANCEL, BYE, OPTIONS, INFO, UPDATE',
       auth && `${auth.cab}: ${auth.valor}`], ll.sdpLocal);
     ll.invTexto = texto;
-    const fin = await this.pedir(texto, branch, { invite: true, provisoria: msg => {
-      if (ll.terminada) return;
+    const fin = await this.pedir(texto, branch, { invite: true, maxTimbre: this.maxTimbre, provisoria: msg => {
+      ll.provisoria = true;
+      if (ll.terminada) return this.cancelar(ll); // se cortó antes de que la central contestara
       if (msg.codigo === 180 || msg.codigo === 183) {
         const s = leerSDP(msg.cuerpo); if (s) ll.rtp.destino(s.ip, s.puerto, s.pt);
         if (!ll.sono) { ll.sono = true; this.emit('estado', { ref: ll.id, estado: 'alerting' }); }
       }
-      ll.provisoria = true;
     } });
     if (ll.terminada && !fin) return;
-    if (!fin) { this.aviso('La central no respondió la llamada.'); return this.finalizar(ll); }
-    if (fin.codigo >= 300) this.ackError(ll, fin, branch);
+    if (!fin) {
+      if (ll.provisoria) { this.cancelar(ll); return this.finalizar(ll, { falla: false, texto: 'El cliente no atendió.' }); }
+      this.aviso('La central no respondió la llamada.');
+      return this.finalizar(ll, { falla: true, texto: 'La central no respondió al pedido de llamada. Revisá la conexión entre el servidor y la central.' });
+    }
+    if (fin.codigo >= 300) this.ackError(ll, fin);
     if ((fin.codigo === 401 || fin.codigo === 407) && intento < 2 && !ll.terminada) {
       ll.cseq++;
       const cab = fin.codigo === 401 ? 'Authorization' : 'Proxy-Authorization';
@@ -297,13 +336,31 @@ export class TelefoniaSIP extends EventEmitter {
       ll.ok200 = fin; this.mandarAck(ll);
       if (ll.terminada) return this.bye(ll);
       ll.confirmada = true; ll.atendida = true;
+      const usado = ll.destinos[ll.intento].formato;
+      if (ll.destinos.length > 1 && usado !== (this.formatoBueno || this.prefijos.formato)) {
+        this.formatoBueno = usado;
+        this.aviso(`La central aceptó el formato «${usado}»: se usa desde ahora. Para dejarlo fijo: SIP_FORMATO_NUMERO=${usado}`);
+      }
       this.emit('estado', { ref: ll.id, estado: 'active' });
       return;
     }
-    if (fin.codigo >= 300) { if (!ll.terminada) this.aviso(`La central no completó la llamada (${fin.codigo} ${fin.razon}).`); this.finalizar(ll); }
+    if (ll.terminada) return this.finalizar(ll);
+    this.aviso(`La central respondió ${fin.codigo} ${fin.razon} (formato ${ll.destinos[ll.intento].formato}).`);
+    if (SIN_RUTA.includes(fin.codigo) && !ll.sono && ll.intento + 1 < ll.destinos.length) {
+      // No hay ruta para el número escrito así: se prueba el siguiente formato, como un pedido nuevo.
+      ll.intento++; ll.tagLocal = azar(6); ll.cseq++; ll.provisoria = false; this.apuntar(ll);
+      return this.invitar(ll);
+    }
+    this.finalizar(ll, motivoSIP(fin.codigo, this.usuario));
   }
-  ackError(ll, fin, branch) {
-    this.mandar(this.armar(`ACK ${ll.uri} SIP/2.0`, [`Via: ${this.via(branch)}`, 'Max-Forwards: 70', `From: ${ll.desde}`, `To: ${uno(fin, 'to')}`,
+  /** CANCEL de la saliente que todavía suena (misma Via que su INVITE). */
+  cancelar(ll) {
+    if (ll.cancelada) return; ll.cancelada = true;
+    this.mandar(this.armar(`CANCEL ${ll.uri} SIP/2.0`, [`Via: ${ll.viaInv}`, 'Max-Forwards: 70', `From: ${ll.desde}`, `To: ${ll.hacia}`,
+      `Call-ID: ${ll.id}`, `CSeq: ${ll.cseqInv} CANCEL`]));
+  }
+  ackError(ll, fin) {
+    this.mandar(this.armar(`ACK ${ll.uri} SIP/2.0`, [`Via: ${ll.viaInv}`, 'Max-Forwards: 70', `From: ${ll.desde}`, `To: ${uno(fin, 'to')}`,
       `Call-ID: ${ll.id}`, `CSeq: ${ll.cseqInv} ACK`]));
   }
   mandarAck(ll) {
@@ -319,11 +376,8 @@ export class TelefoniaSIP extends EventEmitter {
     if (ll.direccion === 'entrante' && !ll.atendida) { ll.ultimaResp = this.responder(ll.req, ll.r, 486, 'Busy Here', { tag: ll.tagLocal }); return this.finalizar(ll); }
     if (ll.direccion === 'saliente' && !ll.confirmada) {
       ll.terminada = true; // si después llega un 200, se corta con BYE
-      if (ll.provisoria) {
-        this.mandar(this.armar(`CANCEL ${ll.uri} SIP/2.0`, [`Via: ${this.via(ll.branchInv)}`, 'Max-Forwards: 70', `From: ${ll.desde}`, `To: ${ll.hacia}`,
-          `Call-ID: ${ll.id}`, `CSeq: ${ll.cseqInv} CANCEL`]));
-      }
-      return this.finalizar(ll, true);
+      if (ll.provisoria) this.cancelar(ll);
+      return this.finalizar(ll);
     }
     return this.bye(ll);
   }
@@ -333,12 +387,13 @@ export class TelefoniaSIP extends EventEmitter {
     const destino = ll.direccion === 'entrante' ? [ll.r.address, ll.r.port] : undefined;
     this.pedir(this.armar(`BYE ${ll.remotoUri} SIP/2.0`, [`Via: ${this.via(branch)}`, 'Max-Forwards: 70', ...(ll.ruta || []).map(x => `Route: ${x}`),
       `From: ${ll.desde}`, `To: ${ll.hacia}`, `Call-ID: ${ll.id}`, `CSeq: ${++ll.cseq + (ll.direccion === 'entrante' ? 0 : 0)} BYE`]), branch, { destino });
-    this.finalizar(ll, true);
+    this.finalizar(ll);
   }
-  finalizar(ll, yaMarcada = false) {
-    if (ll.cerrada) return; ll.cerrada = true; if (!yaMarcada) ll.terminada = true; else ll.terminada = true;
+  /** `motivo` ({ falla, texto }) explica por qué no se completó una saliente. */
+  finalizar(ll, motivo = null) {
+    if (ll.cerrada) return; ll.cerrada = true; ll.terminada = true;
     clearTimeout(ll.t200); clearTimeout(ll.tSinAck); ll.rtp?.cerrar();
-    this.emit('fin', { ref: ll.id });
+    this.emit('fin', { ref: ll.id, ...(motivo ? { motivo: motivo.texto, falla: motivo.falla } : {}) });
     setTimeout(() => this.llamadas.delete(ll.id), 32000); // absorbe retransmisiones tardías
   }
   /** Sesión de audio de una llamada (para el puente con el navegador). */

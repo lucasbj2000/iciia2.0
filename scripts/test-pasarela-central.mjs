@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { linealAUlaw, ulawALineal, linealAAlaw, alawALineal, subir, bajar } from '../pasarela-telefono/lib/rtp.mjs';
-import { digest, numeroCentral, analizar, leerSDP, sdp, TelefoniaSIP } from '../pasarela-telefono/lib/sip.mjs';
+import { digest, numeroCentral, analizar, leerSDP, sdp, destinosCentral, motivoSIP, TelefoniaSIP } from '../pasarela-telefono/lib/sip.mjs';
 
 // G.711: ida y vuelta con error chico
 for (const v of [0, 100, -100, 1000, -1000, 12000, -12000, 32000, -32000]) {
@@ -28,6 +28,11 @@ assert.equal(numeroCentral('+595981000333', { formato: 'mas' }), '+595981000333'
 assert.equal(numeroCentral('+595981000333', { formato: '00' }), '00595981000333');
 assert.equal(numeroCentral('+595981000333', { formato: 'raro' }), '0981000333');
 assert.equal(numeroCentral('802', { formato: 'internacional' }), '802');
+// Formatos que se prueban solos: el preferido primero, nunca «00», y un interno va una sola vez
+assert.deepEqual(destinosCentral('+595981000333', { formato: 'nacional' }).map(x => x.destino), ['981000333', '0981000333', '595981000333', '+595981000333']);
+assert.deepEqual(destinosCentral('+595981000333', { formato: 'local' }, false).map(x => x.destino), ['0981000333']);
+assert.deepEqual(destinosCentral('802', {}).map(x => x.destino), ['802']);
+assert.equal(motivoSIP(486).falla, false); assert.equal(motivoSIP(404, '801').falla, true); assert.match(motivoSIP(403, '801').texto, /801/);
 // Mensajes y SDP
 const m = analizar('SIP/2.0 200 OK\r\nv: SIP/2.0/UDP 1.2.3.4:5062;branch=z9hG4bKa;received=5.6.7.8;rport=4000\r\ni: abc\r\nCSeq: 1 REGISTER\r\n\r\n');
 assert.equal(m.codigo, 200); assert.equal(m.h['call-id'][0], 'abc');
@@ -77,6 +82,36 @@ try {
   const ref3 = await t.marcar('+595981000555'); await espera(2200);
   assert.equal((await ctl('/estado')).marcado, '+595981000555');
   await t.cortar(ref3); await espera(400);
+  t.prefijos.formato = 'local';
+  const fin = ref => ev.find(e => e[0] === 'fin' && e[1].ref === ref)?.[1];
+  // La central solo tiene ruta para 981…: rechaza 0981… con 404 y la pasarela encuentra el formato sola
+  await ctl('/ruta?' + new URLSearchParams({ patron: '^981', demora: '300' }));
+  const ref4 = await t.marcar('+595981000666'); await espera(1000);
+  assert.deepEqual((await ctl('/estado')).intentos, ['0981000666', '981000666']);
+  assert.ok(ev.some(e => e[0] === 'estado' && e[1].ref === ref4 && e[1].estado === 'active'), 'conecta con el segundo formato');
+  assert.ok(!ev.some(e => e[0] === 'fin' && e[1].ref === ref4));
+  await t.cortar(ref4); await espera(300);
+  assert.equal((await ctl('/estado')).llamada, null, 'el BYE también vale tras cambiar de formato');
+  await ctl('/ruta?' + new URLSearchParams({ patron: '^981', demora: '300' }));
+  const ref5 = await t.marcar('+595981000777'); await espera(700);
+  assert.deepEqual((await ctl('/estado')).intentos, ['981000777'], 'recuerda el formato que funcionó');
+  await t.cortar(ref5); await espera(300);
+  // Sin ninguna ruta saliente: prueba todos y explica el motivo
+  await ctl('/ruta?' + new URLSearchParams({ patron: '^nada$' }));
+  const ref6 = await t.marcar('+595981000888'); await espera(700);
+  assert.equal((await ctl('/estado')).intentos.length, 4);
+  assert.equal(fin(ref6).falla, true); assert.match(fin(ref6).motivo, /ruta de salida para el interno 801/);
+  // Ocupado y sin permiso no se reintentan con otro formato
+  for (const [codigo, falla, re] of [[486, false, /ocupado/], [403, true, /no le permite/], [503, true, /troncal/]]) {
+    await ctl('/ruta?' + new URLSearchParams({ patron: '^nada$', codigo }));
+    const r = await t.marcar('+595981000999'); await espera(400);
+    assert.equal((await ctl('/estado')).intentos.length, 1); assert.equal(fin(r).falla, falla); assert.match(fin(r).motivo, re);
+  }
+  // Si nadie atiende, la pasarela corta la llamada en la central y no la deja sonando
+  await ctl('/ruta?' + new URLSearchParams({ patron: '.', demora: '9000' }));
+  t.maxTimbre = 700;
+  const ref7 = await t.marcar('+595981000111'); await espera(1300);
+  assert.match(fin(ref7).motivo, /no atendió/); assert.equal((await ctl('/estado')).llamada, null, 'la central recibió el CANCEL');
   t.detener();
 } finally { central.kill(); }
-console.log('✔ Pasarela central: G.711, Digest, registro, llamadas entrantes y salientes, cortes y CANCEL.');
+console.log('✔ Pasarela central: G.711, Digest, registro, llamadas entrantes y salientes, cambio de formato, motivos, cortes y CANCEL.');

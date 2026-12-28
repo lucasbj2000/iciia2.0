@@ -165,7 +165,7 @@ export async function eventoPasarela(p, ev = {}) {
   const ll = rows[0]; if (!ll) throw err(404, 'La llamada no existe.');
   if (tipo === 'estado') {
     const st = String(ev.estado || '');
-    if (st === 'alerting' || st === 'dialing') {
+    if (st === 'alerting') { // «dialing» todavía no es sonar: la central puede rechazarla
       await q("UPDATE llamadas_wa_impar SET estado='sonando_cliente' WHERE id=$1 AND fin IS NULL", [ll.id]);
       await aviso(p.empresa_id, { tipo: 'estado', call_id: callId, estado: 'sonando_cliente' }, ll.usuario_id);
     } else if (st === 'active') {
@@ -180,20 +180,21 @@ export async function eventoPasarela(p, ev = {}) {
     return { ok: true };
   }
   if (tipo === 'fin' || tipo === 'error') {
+    const motivo = tipo === 'error' ? String(ev.mensaje || 'Error en la pasarela').slice(0, 200) : ev.motivo ? String(ev.motivo).slice(0, 200) : null;
     const { rows: fin } = await q(`UPDATE llamadas_wa_impar SET fin=COALESCE(fin,now()),
         estado=CASE WHEN fin IS NOT NULL OR estado='rechazada' THEN estado WHEN estado='sonando' THEN 'perdida'
-                    WHEN estado IN ('llamando','sonando_cliente') THEN 'sin_respuesta'
-                    WHEN $2 THEN 'fallida' ELSE 'finalizada' END,
+                    WHEN $2 THEN 'fallida' WHEN estado IN ('llamando','sonando_cliente') THEN 'sin_respuesta'
+                    ELSE 'finalizada' END,
         duracion=COALESCE(duracion,CASE WHEN conectada IS NOT NULL THEN EXTRACT(EPOCH FROM now()-conectada)::int END),
         error=COALESCE(error,$3) WHERE id=$1 RETURNING estado,duracion,negociacion_id`,
-      [ll.id, tipo === 'error', tipo === 'error' ? String(ev.mensaje || 'Error en la pasarela').slice(0, 200) : null]);
+      [ll.id, tipo === 'error', motivo]);
     const f = fin[0];
     if (f?.negociacion_id && !ll.fin) {
-      const txt = { perdida: '📞 Llamada perdida', sin_respuesta: '📞 Llamada saliente sin respuesta', fallida: '📞 La llamada no se pudo completar' }[f.estado]
+      const txt = { perdida: '📞 Llamada perdida', sin_respuesta: '📞 Llamada saliente sin respuesta', fallida: '📞 La llamada no se pudo completar' + (motivo ? ' · ' + motivo : '') }[f.estado]
         || `📞 Llamada ${ll.direccion} finalizada${f.duracion ? ` · ${Math.floor(f.duracion / 60)}:${String(f.duracion % 60).padStart(2, '0')}` : ''}`;
       historial(p.empresa_id, f.negociacion_id, txt, 'Teléfono').catch(() => {});
     }
-    await aviso(p.empresa_id, { tipo: 'fin', call_id: callId, estado: f?.estado || 'finalizada', duracion: f?.duracion || null });
+    await aviso(p.empresa_id, { tipo: 'fin', call_id: callId, estado: f?.estado || 'finalizada', duracion: f?.duracion || null, ...(motivo ? { motivo } : {}) });
     return { ok: true };
   }
   throw err(422, 'Evento desconocido.');

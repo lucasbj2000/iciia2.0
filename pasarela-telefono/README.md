@@ -19,7 +19,21 @@ Tiene dos modos:
 6. **Dejarla funcionando:** `pm2 start /opt/iciia-crm/pasarela-telefono/pasarela.mjs --name pasarela-central --cwd /opt/iciia-crm/pasarela-telefono && pm2 save`
 
 Un interno atiende una llamada a la vez. Los números se marcan en formato local (0981…);
-`SIP_PREFIJO_SALIDA` agrega un prefijo si la central lo pide. `SIP_FORMATO_NUMERO` elige cómo se marcan los celulares de Paraguay (`local` 0981…, `nacional` 981…, `internacional` 595…, `mas` +595…, `00` 00595…); si la central responde 404, probá otro.
+`SIP_PREFIJO_SALIDA` agrega un prefijo si la central lo pide. `SIP_FORMATO_NUMERO` elige cómo se marcan los celulares de Paraguay (`local` 0981…, `nacional` 981…, `internacional` 595…, `mas` +595…, `00` 00595…). Si la central responde que no tiene ruta (404), la pasarela
+prueba sola los demás formatos, salvo `00`, y se queda con el que funcione (`SIP_PROBAR_FORMATOS=no` lo evita).
+
+### Entran llamadas pero no salen
+
+Recibir y llamar son permisos distintos en la central. El CRM muestra el motivo al terminar la llamada, y
+`pm2 logs pasarela-central` muestra qué respondió la central a cada formato:
+
+- **404 en todos los formatos:** ninguna ruta saliente acepta números externos para ese interno. En la central, en
+  las **rutas salientes**, tiene que haber una ruta hacia la troncal cuyo patrón acepte `09XXXXXXXX` y que incluya al interno.
+- **403:** la ruta existe pero el interno no tiene privilegio para usarla. Subile el **permiso de llamada** al de la ruta.
+- **503 u otro 5xx:** la ruta existe pero la troncal no está disponible.
+- **Si desde los teléfonos de la oficina se marca un número antes** (por ejemplo 9): `SIP_PREFIJO_SALIDA=9`.
+
+Para separar el problema, llamá desde el panel a otro interno (por ejemplo 802): si eso funciona y un celular no, falta la ruta saliente.
 
 ## Modo Bluetooth
 

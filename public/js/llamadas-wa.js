@@ -6,6 +6,7 @@ import { $, esc, get, post, toast, esAdmin } from './core.js';
 let estado = null;          // respuesta de /llamadas/estado
 let pc = null, micro = null, actual = null, cronometro = null, tono = null, silenciado = false;
 const respuestasPendientes = new Map();
+const finesPendientes = new Map(); // la línea puede rechazar la llamada antes de que sepamos su identificador
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
 const dig = v => String(v || '').replace(/\D/g, '');
 /** Celular de Paraguay en dígitos con 595: acepta 595981…, 0981… o 981… */
@@ -91,7 +92,7 @@ async function abrirPanel() {
      </div>
      ${seccionPasarela()}
      <div class="ll-hist"><h3>Últimas llamadas</h3>${hist.length ? `<ul>${hist.map(h => `<li><span class="ll-dir ${h.direccion}">${h.direccion === 'entrante' ? '↙' : '↗'}</span>
-       <span><b>${esc(h.cliente || telVisible(h.telefono))}</b><small>${h.medio === 'telefono' ? 'Teléfono' : 'WhatsApp'} · ${esc(new Date(h.creado).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' }))} · ${esc(etiquetaEstado(h.estado))}${h.duracion ? ' · ' + fmt(h.duracion) : ''}</small></span></li>`).join('')}</ul>` : '<p class="ll-vacio">Todavía no hay llamadas.</p>'}</div>
+       <span><b>${esc(h.cliente || telVisible(h.telefono))}</b><small>${h.medio === 'telefono' ? 'Teléfono' : 'WhatsApp'} · ${esc(new Date(h.creado).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' }))} · ${esc(etiquetaEstado(h.estado))}${h.duracion ? ' · ' + fmt(h.duracion) : ''}${h.medio === 'telefono' && h.error ? '<br>' + esc(h.error) : ''}</small></span></li>`).join('')}</ul>` : '<p class="ll-vacio">Todavía no hay llamadas.</p>'}</div>
     </div>
    </section>`;
   document.body.appendChild(d);
@@ -240,6 +241,7 @@ async function llamar(tel, negId, nombre) {
     const r = await post('/llamadas/iniciar', { tel, sdp: pc.localDescription.sdp, negociacion_id: negId || null });
     actual.call_id = r.call_id; if (r.nombre && !actual.nombre) actual.nombre = r.nombre;
     tarjeta();
+    if (finPendiente()) return;
     const pend = respuestasPendientes.get(r.call_id); if (pend) { respuestasPendientes.delete(r.call_id); await aplicarRespuesta(pend); }
   } catch (e) {
     toast(e.name === 'NotAllowedError' ? 'Permití el uso del micrófono para llamar.' : e.message, 'bad');
@@ -258,11 +260,25 @@ async function llamarTel(tel, negId, nombre) {
     const r = await post('/llamadas/tel/llamar', { tel, negociacion_id: negId || null });
     actual.call_id = r.call_id; if (r.nombre && !actual.nombre) actual.nombre = r.nombre;
     tarjeta();
+    if (finPendiente()) return;
     const pend = ofertasPendientes.get(r.call_id); if (pend) { ofertasPendientes.delete(r.call_id); await aplicarOfertaTel(pend); }
   } catch (e) {
     toast(e.name === 'NotAllowedError' ? 'Permití el uso del micrófono para llamar.' : e.message, 'bad');
     limpiarAudio(); actual = null; tarjeta();
   }
+}
+function finPendiente() {
+  const ev = finesPendientes.get(actual?.call_id); finesPendientes.clear();
+  if (ev) terminada(ev);
+  return !!ev;
+}
+/** La llamada terminó del otro lado: se cierra la tarjeta y, si no salió, se dice por qué. */
+function terminada(ev) {
+  pararTono(); limpiarAudio(); clearInterval(cronometro);
+  if (ev.estado === 'perdida') toast('Llamada perdida de ' + (actual.nombre || telVisible(actual.telefono)), 'warn');
+  else if (ev.estado === 'fallida') toast(ev.motivo || 'La llamada no se pudo completar.', 'bad');
+  else if (ev.estado === 'sin_respuesta') toast(ev.motivo || 'El cliente no atendió.', 'warn');
+  actual = null; tarjeta();
 }
 const ofertasPendientes = new Map();
 /** La pasarela manda la oferta de audio; el navegador responde. */
@@ -351,11 +367,10 @@ async function recibirEvento(ev) {
     else { actual.estado = ev.estado; tarjeta(); }
   } else if (ev.tipo === 'atendida' && actual?.call_id === ev.call_id && actual.estado === 'sonando') {
     pararTono(); actual = null; tarjeta();
+  } else if (ev.tipo === 'fin' && actual && !actual.call_id && actual.direccion === 'saliente') {
+    finesPendientes.set(ev.call_id, ev);
   } else if (ev.tipo === 'fin' && actual?.call_id === ev.call_id) {
-    pararTono(); limpiarAudio(); clearInterval(cronometro);
-    if (ev.estado === 'perdida') toast('Llamada perdida de ' + (actual.nombre || telVisible(actual.telefono)), 'warn');
-    else if (ev.estado === 'sin_respuesta') toast('El cliente no atendió.', 'warn');
-    actual = null; tarjeta();
+    terminada(ev);
   } else if (ev.tipo === 'permiso') {
     toast(ev.respuesta === 'acepto' ? `El número ${telVisible(ev.telefono)} aceptó recibir llamadas.` : `El número ${telVisible(ev.telefono)} no aceptó recibir llamadas.`, ev.respuesta === 'acepto' ? 'ok' : 'warn');
   }
