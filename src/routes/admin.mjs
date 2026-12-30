@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { q, tx, crearEmpresa, FLAGS_DEF, NOTI_DEF, REGLAS_DEF, flagsDefault } from '../db.mjs';
 import { requiere, hash } from '../auth.mjs';
 import { auditar } from '../core.mjs';
+import { iniciarAusencia, terminarAusencia } from '../ausencias-impar.mjs';
 import { problemaClave } from '../seguridad-impar.mjs';
 import { listarCambios } from '../colaboracion.mjs';
 import { emitir } from '../realtime.mjs';
@@ -196,7 +197,10 @@ r.get('/geocodificar', requiere('admin'), async (req, res) => {
 /* ================= USUARIOS ================= */
 r.get('/usuarios', requiere(), async (req, res) => {
   const { rows } = await q(
-    `SELECT id,nombre,usuario,rol,sucursal,linea,equipo,email,tel,foto,nacimiento,disponibilidad,activo,ultimo_login,rapidas
+    `SELECT id,nombre,usuario,rol,sucursal,linea,equipo,email,tel,foto,nacimiento,disponibilidad,activo,ultimo_login,rapidas,
+            CASE WHEN ausencia IS NULL THEN NULL ELSE jsonb_build_object(
+              'reemplazo_id', ausencia->>'reemplazo_id', 'regreso_aprox', ausencia->>'regreso_aprox', 'desde', ausencia->>'desde',
+              'reemplazo', (SELECT r.nombre FROM usuarios r WHERE r.id::text = ausencia->>'reemplazo_id')) END AS ausencia
        FROM usuarios WHERE empresa_id=$1 AND NOT oculto ORDER BY nombre`, [req.empresaId]);
   res.json(rows);
 });
@@ -226,6 +230,28 @@ r.patch('/usuarios/:id', requiere('admin'), async (req, res) => {
     [req.params.id, req.empresaId, b.rol, b.sucursal, b.linea, b.equipo,
      typeof b.activo === 'boolean' ? b.activo : null, b.nacimiento || null]);
   res.json({ ok: true });
+});
+
+/* Ausencias (vacaciones/licencias): sus clientes los atiende un reemplazo hasta que vuelva. */
+r.post('/usuarios/:id/ausencia', requiere('admin'), async (req, res) => {
+  try {
+    const b = req.body || {};
+    res.json(await iniciarAusencia(req.empresaId, req.params.id, String(b.reemplazoId || ''), b.regresoAprox, req.user.nombre));
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    console.error('[ausencias] inicio:', e.message);
+    res.status(500).json({ error: 'No se pudo registrar la ausencia; no se aplicaron cambios.' });
+  }
+});
+r.delete('/usuarios/:id/ausencia', requiere('admin'), async (req, res) => {
+  try {
+    const r2 = await terminarAusencia(req.empresaId, req.params.id, req.user.nombre, 'terminada por administración');
+    if (!r2) return res.status(404).json({ error: 'Ese empleado no tiene una ausencia activa.' });
+    res.json(r2);
+  } catch (e) {
+    console.error('[ausencias] fin:', e.message);
+    res.status(500).json({ error: 'No se pudo terminar la ausencia; no se aplicaron cambios.' });
+  }
 });
 
 r.post('/usuarios/:id/password', requiere('admin'), async (req, res) => {

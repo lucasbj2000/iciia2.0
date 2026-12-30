@@ -61,6 +61,8 @@ jobs:
         run: node scripts/test-accesos.mjs
       - name: Eliminación segura de usuarios con transferencia
         run: node scripts/test-eliminar-usuario.mjs
+      - name: Ausencias con reemplazo (vacaciones)
+        run: node scripts/test-ausencias-impar.mjs
       - name: Historial continuo de clientes y reingresos
         run: node scripts/test-historial-chat.mjs
       - name: Tiempo real sin tablero congelado

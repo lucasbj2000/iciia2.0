@@ -18,6 +18,7 @@ import { estadoRutaWA, elegirRutaWA } from '../wa-identidades-impar.mjs';
 import { citaParaEnvio } from '../citas-impar.mjs';
 import { rutaDeEnvio } from '../ventana-24h-impar.mjs';
 import { pulsoSala } from '../sala-control-impar.mjs';
+import { reemplazoDe } from '../ausencias-impar.mjs';
 import { marcarPresencia, presenciasEmpresa } from '../presencia-equipo-impar.mjs';
 import { colaboradores } from '../colaboracion.mjs';
 
@@ -215,7 +216,7 @@ r.post('/:id/transferir', requiere(), async (req, res) => {
   } else if (departamento?.sucursal) {
     // A un departamento: el agente de esa sucursal (y línea, si se eligió) disponible y con menos negociaciones abiertas.
     const params = [req.empresaId, String(departamento.sucursal), etapasActivas(emp), n.agente_id || null];
-    let cond = "u.empresa_id=$1 AND u.rol='agente' AND u.activo AND NOT u.oculto AND lower(u.sucursal)=lower($2) AND u.id IS DISTINCT FROM $4";
+    let cond = "u.empresa_id=$1 AND u.rol='agente' AND u.activo AND NOT u.oculto AND u.ausencia IS NULL AND lower(u.sucursal)=lower($2) AND u.id IS DISTINCT FROM $4";
     if (departamento.linea) { params.push(String(departamento.linea)); cond += ` AND lower(u.linea)=lower($${params.length})`; }
     ({ rows: [dest] } = await q(
       `SELECT u.*, COUNT(x.id) FILTER (WHERE x.etapa = ANY($3))::int AS carga FROM usuarios u
@@ -225,6 +226,13 @@ r.post('/:id/transferir', requiere(), async (req, res) => {
     if (!dest) return res.status(404).json({ error: 'No hay otro agente activo en ese departamento.' });
   }
   if (!dest) return res.status(404).json({ error: 'usuario destino inválido' });
+  // Transferir a alguien ausente: la recibe su reemplazo y la negociación vuelve al titular cuando regrese.
+  let titularAusente = null;
+  const cubre = await reemplazoDe(req.empresaId, dest.id);
+  if (cubre) {
+    titularAusente = cubre.titular;
+    ({ rows: [dest] } = await q('SELECT * FROM usuarios WHERE id=$1 AND empresa_id=$2', [cubre.reemplazo.id, req.empresaId]));
+  }
   if (dest.id === n.agente_id) return res.status(409).json({ error: `La negociación ya está asignada a ${dest.nombre}.` });
 
   const { rows: ant } = await q('SELECT nombre FROM usuarios WHERE id=$1', [n.agente_id]);
@@ -238,13 +246,14 @@ r.post('/:id/transferir', requiere(), async (req, res) => {
   await q(`UPDATE negociaciones SET agente_id=$3, sucursal=$4, linea=$5, marcadores=$6, actualizado=now(),
             etapa=CASE WHEN $7 THEN 'nuevo' ELSE etapa END,
             entrada_etapa=CASE WHEN $7 THEN now() ELSE entrada_etapa END,
-            aviso_sla=CASE WHEN $7 THEN FALSE ELSE aviso_sla END
+            aviso_sla=CASE WHEN $7 THEN FALSE ELSE aviso_sla END,
+            ausencia_titular_id=$8
             WHERE id=$1 AND empresa_id=$2`,
-    [n.id, req.empresaId, dest.id, dest.sucursal, dest.linea, JSON.stringify([...marcadores]), aNuevo]);
+    [n.id, req.empresaId, dest.id, dest.sucursal, dest.linea, JSON.stringify([...marcadores]), aNuevo, titularAusente?.id || null]);
   await q('UPDATE contactos SET responsable_id=$3 WHERE id=$1 AND empresa_id=$2',
-    [n.contacto_id, req.empresaId, dest.id]);
+    [n.contacto_id, req.empresaId, titularAusente?.id || dest.id]);
   await historial(req.empresaId, n.id,
-    `⇄ Transferida de ${ant[0]?.nombre || 'sin asignar'} a ${dest.nombre}${aNuevo && n.etapa !== 'nuevo' ? ' · vuelve a Nuevo contacto' : ''}${nota ? ' · ' + nota : ''}`, req.user.nombre);
+    `⇄ Transferida de ${ant[0]?.nombre || 'sin asignar'} a ${dest.nombre}${titularAusente ? ` (cubre a ${titularAusente.nombre}, que está ausente)` : ''}${aNuevo && n.etapa !== 'nuevo' ? ' · vuelve a Nuevo contacto' : ''}${nota ? ' · ' + nota : ''}`, req.user.nombre);
   await notificar(emp, 'transfer', { origenUsr: req.user.nombre, cliente: n.cliente }, [dest.id], n.id);
   await auditar(req.empresaId, req.user.nombre, 'Transferencia', `→ ${dest.nombre}`, req.ip);
   emitir(req.empresaId, 'neg:patch', { id: n.id });
