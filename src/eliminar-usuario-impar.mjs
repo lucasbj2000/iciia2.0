@@ -20,7 +20,8 @@ export async function vistaPreviaTransferencia(empresaId,origenId,administradorI
   const {rows:[resumen]}=await q(
     'SELECT '+
     '(SELECT count(*)::int FROM contactos WHERE empresa_id=$1 AND responsable_id=$2) AS clientes, '+
-    '(SELECT count(*)::int FROM negociaciones WHERE empresa_id=$1 AND agente_id=$2) AS negociaciones, '+
+    "(SELECT count(*)::int FROM negociaciones WHERE empresa_id=$1 AND agente_id=$2 AND etapa NOT IN ('ganado','cerrado')) AS negociaciones, "+
+    "(SELECT count(*)::int FROM negociaciones WHERE empresa_id=$1 AND agente_id=$2 AND etapa IN ('ganado','cerrado')) AS cerradas, "+
     '(SELECT count(*)::int FROM usuarios WHERE empresa_id=$1 AND superior_id=$2 AND activo) AS subordinados, '+
     '(SELECT count(*)::int FROM proyecto_pasos WHERE empresa_id=$1 AND responsable_id=$2) AS tareas, '+
     '(SELECT count(*)::int FROM sucursales WHERE empresa_id=$1 AND responsable_id=$2) AS sucursales, '+
@@ -61,7 +62,9 @@ export async function eliminarConTransferencia(empresaId,origenId,destinoId,admi
       (await db.query(sql,params)).rowCount;
     const movidos={};
     movidos.clientes=await cambiar('UPDATE contactos SET responsable_id=$3 WHERE empresa_id=$1 AND responsable_id=$2');
-    movidos.negociaciones=await cambiar('UPDATE negociaciones SET agente_id=$3 WHERE empresa_id=$1 AND agente_id=$2');
+    // Solo las abiertas: las ventas cerradas quedan a su nombre para no alterar el historial ni los reportes.
+    movidos.negociaciones=await cambiar(
+      "UPDATE negociaciones SET agente_id=$3, ausencia_titular_id=NULL WHERE empresa_id=$1 AND agente_id=$2 AND etapa NOT IN ('ganado','cerrado')");
     movidos.sucursales=await cambiar('UPDATE sucursales SET responsable_id=$3 WHERE empresa_id=$1 AND responsable_id=$2');
     movidos.tareas=await cambiar('UPDATE proyecto_pasos SET responsable_id=$3 WHERE empresa_id=$1 AND responsable_id=$2');
     movidos.solicitudes=await cambiar(
@@ -87,9 +90,16 @@ export async function eliminarConTransferencia(empresaId,origenId,destinoId,admi
       'SELECT DISTINCT CASE WHEN x.id=$2::uuid THEN $3::uuid ELSE x.id END '+
       'FROM unnest(n.menciones) AS x(id)) WHERE n.empresa_id=$1 AND $2::uuid=ANY(n.menciones)');
 
+    // Ausencias: si cubría a alguien, lo pasa a cubrir el destinatario; lo que se le guardaba ya no vuelve.
+    movidos.ausencias=await cambiar(
+      "UPDATE usuarios SET ausencia=jsonb_set(ausencia,'{reemplazo_id}',to_jsonb($3::text)) "+
+      "WHERE empresa_id=$1 AND ausencia->>'reemplazo_id'=$2::text AND id<>$3");
+    await cambiar('UPDATE negociaciones SET ausencia_titular_id=NULL WHERE empresa_id=$1 AND ausencia_titular_id=$2',
+      [empresaId,origenId]);
+
     // Su perfil permanece como referencia histórica, pero deja de poder iniciar sesión.
     const archivados=await cambiar(
-      "UPDATE usuarios SET activo=FALSE,oculto=TRUE,fecha_baja=COALESCE(fecha_baja,now()),disponibilidad='fuera' "+
+      "UPDATE usuarios SET activo=FALSE,oculto=TRUE,fecha_baja=COALESCE(fecha_baja,now()),disponibilidad='fuera',ausencia=NULL "+
       'WHERE empresa_id=$1 AND id=$2 AND NOT oculto',[empresaId,origenId]);
     if(archivados!==1)throw new Error('No se pudo archivar la cuenta antigua; se revirtió la transferencia.');
     await db.query(

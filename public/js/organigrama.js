@@ -68,7 +68,7 @@ export async function solicitarEliminarUsuario(usuario,alTerminar){
   if(!candidatos.length){toast('No existe otro empleado activo al que transferir los datos.','warn');return;}
   const r=previa.resumen||{};
   const contadores=[
-    ['Clientes',r.clientes],['Negociaciones',r.negociaciones],
+    ['Clientes',r.clientes],['Negociaciones abiertas',r.negociaciones],
     ['Subordinados',r.subordinados],['Tareas',r.tareas],
     ['Sucursales',r.sucursales],['Solicitudes',r.solicitudes]
   ].map(([n,v])=>'<span style="display:inline-flex;gap:5px;border:1px solid var(--line);border-radius:7px;padding:6px 8px">'+
@@ -82,7 +82,7 @@ export async function solicitarEliminarUsuario(usuario,alTerminar){
     candidatos.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.nombre)+' · '+esc(u.usuario)+
       (u.sucursal?' · '+esc(u.sucursal):'')+'</option>').join('')+'</select></div>'+
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">'+contadores+'</div>'+
-    '<p class="sub">Se transferirán clientes, negociaciones, tareas y responsabilidades. No se modificarán la contraseña, el cargo ni la sucursal del destinatario. La cuenta antigua quedará sin acceso y oculta, conservando el historial de sus mensajes.</p>'+
+    '<p class="sub">Se transferirán clientes, negociaciones abiertas, tareas y responsabilidades. Las negociaciones cerradas'+(r.cerradas?' ('+Number(r.cerradas)+')':'')+' quedan a su nombre para conservar el historial y los reportes. No se modificarán la contraseña, el cargo ni la sucursal del destinatario. La cuenta antigua quedará sin acceso y oculta, conservando el historial de sus mensajes.</p>'+
     '<div class="err" id="org-transfer-error" role="alert"></div></div>'+
     '<div class="modal-f"><button type="button" class="btn ghost" data-cerrar>Cancelar</button>'+
     '<button type="button" class="btn danger" id="org-transfer-ok" disabled>Eliminar y transferir</button></div>');

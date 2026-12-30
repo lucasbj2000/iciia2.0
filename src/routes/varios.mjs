@@ -1,4 +1,5 @@
 import { TRABAJO, CIERRE, MOTIVOS_OLVIDO, salidaPendiente, registrarOlvido, tiemposAsesores } from '../estados-asesores-impar.mjs';
+import { regresoPorDisponibilidad } from '../ausencias-impar.mjs';
 import { Router } from 'express';
 import { q } from '../db.mjs';
 import { requiere, hash, alcanceSQL, firmar } from '../auth.mjs';
@@ -75,8 +76,11 @@ r.post('/disponibilidad', requiere(), async (req, res) => {
   if (![...TRABAJO, ...CIERRE].includes(estado)) return res.status(422).json({ error: 'Estado no válido.' });
   await q('UPDATE usuarios SET disponibilidad=$2 WHERE id=$1', [req.user.id, estado]);
   await q('INSERT INTO marcaciones (empresa_id,usuario_id,estado) VALUES ($1,$2,$3)', [req.empresaId, req.user.id, estado]);
+  // Volver a trabajar termina su ausencia: sus clientes regresan a su cartera, sea la fecha que sea.
+  const regreso = await regresoPorDisponibilidad(req.empresaId, req.user.id, estado, req.user.nombre)
+    .catch(e => { console.error('[ausencias] regreso:', e.message); return null; });
   emitir(req.empresaId, 'usuarios', {});
-  res.json({ ok: true });
+  res.json({ ok: true, regreso: regreso ? { negociaciones: regreso.negociaciones } : null });
 });
 
 /* Jornada abierta de un día anterior (no marcó la salida): pide hora aproximada y motivo. */

@@ -8,6 +8,7 @@ import { programarBot } from './bot.mjs';
 import { resolverCitaEntrante } from './citas-impar.mjs';
 import { leerEnlace } from './enlaces-agentes-impar.mjs';
 import { detectarNumeroEnRedes } from './redes-a-whatsapp-impar.mjs';
+import { reemplazoDe } from './ausencias-impar.mjs';
 
 /* ================= NOTIFICACIONES ================= */
 export async function destinatarios(empresa, dest, base = []) {
@@ -90,7 +91,7 @@ export async function asignarEquitativo(empresa, { sucursal, linea } = {}) {
   const activas = etapasActivas(empresa);
 
   const buscar = async (suc, lin) => {
-    const cond = ['u.empresa_id=$1', "u.rol='agente'", 'u.activo', 'NOT u.oculto'];
+    const cond = ['u.empresa_id=$1', "u.rol='agente'", 'u.activo', 'NOT u.oculto', 'u.ausencia IS NULL'];
     const params = [empresa.id, activas];
     if (suc) { params.push(suc); cond.push(`u.sucursal = $${params.length}`); }
     if (lin) { params.push(lin); cond.push(`u.linea = $${params.length}`); }
@@ -292,6 +293,12 @@ async function ingresarMensajeUnico(empresa, {
       .catch(e => { console.warn('[enlaces] No se pudo leer el enlace:', e.name); return null; });
     if (leido) { texto = leido.texto; enlace = leido.agente; }
   }
+  // Enlace de alguien ausente (vacaciones): lo atiende su reemplazo; el cliente sigue siendo del titular.
+  let titularEnlace = null;
+  if (enlace) {
+    const cubre = await reemplazoDe(empresa.id, enlace.id);
+    if (cubre) { titularEnlace = cubre.titular; enlace = { ...enlace, ...cubre.reemplazo }; }
+  }
   if (origen !== 'whatsapp' || !esBSUID(bsuid)) bsuid = null;
   const telefonoWhatsApp = origen === 'whatsapp' && !String(remitente || '').includes('@') && !esBSUID(remitente)
     && /\d{6,}/.test(String(remitente || ''))
@@ -370,14 +377,27 @@ async function ingresarMensajeUnico(empresa, {
 
   if (abierta) {
     if (enlace && abierta.agente_id !== enlace.id) {
-      await q(`UPDATE negociaciones SET agente_id=$3, enlace_agente_id=$3, bot_activo=FALSE,
+      await q(`UPDATE negociaciones SET agente_id=$3, enlace_agente_id=$5, bot_activo=FALSE, ausencia_titular_id=$4,
                  sucursal=COALESCE((SELECT NULLIF(sucursal,'') FROM usuarios WHERE id=$3 AND empresa_id=$2), sucursal)
-               WHERE id=$1 AND empresa_id=$2`, [abierta.id, empresa.id, enlace.id]);
-      await q('UPDATE contactos SET responsable_id=$3 WHERE id=$1 AND empresa_id=$2', [contacto.id, empresa.id, enlace.id]);
-      await historial(empresa.id, abierta.id, `🔗 Asignado a ${enlace.nombre} por su enlace de WhatsApp`, 'Sistema');
+               WHERE id=$1 AND empresa_id=$2`, [abierta.id, empresa.id, enlace.id, titularEnlace?.id || null, titularEnlace?.id || enlace.id]);
+      const responsable = titularEnlace?.id || enlace.id;
+      await q('UPDATE contactos SET responsable_id=$3 WHERE id=$1 AND empresa_id=$2', [contacto.id, empresa.id, responsable]);
+      await historial(empresa.id, abierta.id, titularEnlace
+        ? `🔗 Llegó por el enlace de ${titularEnlace.nombre}, que está ausente: lo atiende ${enlace.nombre}`
+        : `🔗 Asignado a ${enlace.nombre} por su enlace de WhatsApp`, 'Sistema');
       await notificar(empresa, 'transfer', { origenUsr: 'Tu enlace de WhatsApp', cliente: contacto.nombre }, [enlace.id], abierta.id);
       abierta.agente_id = enlace.id;
-      contacto.responsable_id = enlace.id;
+      contacto.responsable_id = responsable;
+    } else if (!enlace && abierta.agente_id) {
+      // La negociación es de alguien ausente: el mensaje lo atiende su reemplazo.
+      const cubre = await reemplazoDe(empresa.id, abierta.agente_id);
+      if (cubre) {
+        await q(`UPDATE negociaciones SET agente_id=$3, ausencia_titular_id=COALESCE(ausencia_titular_id,$4)
+                  WHERE id=$1 AND empresa_id=$2`, [abierta.id, empresa.id, cubre.reemplazo.id, cubre.titular.id]);
+        await historial(empresa.id, abierta.id, `🌴 ${cubre.titular.nombre} está ausente: la atiende ${cubre.reemplazo.nombre}`, 'Sistema');
+        await notificar(empresa, 'transfer', { origenUsr: `Ausencia de ${cubre.titular.nombre}`, cliente: contacto.nombre }, [cubre.reemplazo.id], abierta.id);
+        abierta.agente_id = cubre.reemplazo.id;
+      }
     }
     await q(
       `INSERT INTO mensajes (empresa_id,negociacion_id,dir,txt,media_url,media_tipo,media_nombre,archivo_id,ubicacion,msg_id,ts,remitente_numero,cita,editado,canal_id,especial)
@@ -424,19 +444,27 @@ async function ingresarMensajeUnico(empresa, {
   const { rows: responsables } = contacto.responsable_id ? await q(
     'SELECT id,sucursal FROM usuarios WHERE id=$1 AND empresa_id=$2 AND activo AND NOT oculto',
     [contacto.responsable_id,empresa.id]) : { rows: [] };
-  const responsableAnterior = responsables[0]?.id || (reingreso
+  let responsableAnterior = responsables[0]?.id || (reingreso
     ? await responsableUltimoCierre(empresa, contacto.id) : null);
   const esImpar = empresa.codigo === 'impar';
   const recepcionImpar = !!(!enlace && esImpar && !reingreso && !contacto.responsable_id && !responsableAnterior
     && empresa.flags?.bot && empresa.bot?.activo && empresa.bot?.recepcionImpar !== false);
+  // Si el cliente es de alguien ausente, lo atiende su reemplazo; el cliente sigue siendo del titular.
+  // (El reparto equitativo ya excluye a los ausentes y el enlace se resolvió más arriba.)
+  let titularAusente = titularEnlace;
+  if (!enlace && responsableAnterior) {
+    const cubre = await reemplazoDe(empresa.id, responsableAnterior);
+    if (cubre) { titularAusente = cubre.titular; responsableAnterior = cubre.reemplazo.id; }
+  }
   const agente = enlace?.id || responsableAnterior || (recepcionImpar ? null
     : await asignarEquitativo(empresa, { sucursal: canalSucursal, linea: canalLinea }));
   const { rows: owner } = agente ? await q('SELECT sucursal FROM usuarios WHERE id=$1 AND empresa_id=$2',[agente,empresa.id]) : { rows: [] };
 
-  if (agente && contacto.responsable_id !== agente) {
+  const responsableNuevo = titularAusente?.id || agente;
+  if (responsableNuevo && contacto.responsable_id !== responsableNuevo) {
     await q('UPDATE contactos SET responsable_id=$2 WHERE id=$1 AND empresa_id=$3',
-      [contacto.id, agente, empresa.id]);
-    contacto.responsable_id = agente;
+      [contacto.id, responsableNuevo, empresa.id]);
+    contacto.responsable_id = responsableNuevo;
   }
 
   const marcadores = [];
@@ -446,13 +474,13 @@ async function ingresarMensajeUnico(empresa, {
   }
   const { rows } = await q(
     `INSERT INTO negociaciones
-       (empresa_id,contacto_id,titulo,etapa,origen,canal_id,agente_id,sucursal,linea,marcadores,bot_activo,creado,actualizado,entrada_etapa,telefono_destino,bot_recepcion)
-     VALUES ($1,$2,'Contacto entrante','nuevo',$3,$4,$5,$6,$7,$8,$9,$10,now(),now(),$11,$12) RETURNING *`,
+       (empresa_id,contacto_id,titulo,etapa,origen,canal_id,agente_id,sucursal,linea,marcadores,bot_activo,creado,actualizado,entrada_etapa,telefono_destino,bot_recepcion,ausencia_titular_id)
+     VALUES ($1,$2,'Contacto entrante','nuevo',$3,$4,$5,$6,$7,$8,$9,$10,now(),now(),$11,$12,$13) RETURNING *`,
     [empresa.id, contacto.id, origen, canalId || null, agente,
      owner[0]?.sucursal || canalSucursal || contacto.sucursal, canalLinea || contacto.linea,
      JSON.stringify(marcadores), esImpar ? recepcionImpar : !!(empresa.flags?.bot && empresa.bot?.activo), cuando,
      origen==='whatsapp'?telefonoWhatsApp:null,
-     JSON.stringify(recepcionImpar?{elegible:true,version:2}:{})]);
+     JSON.stringify(recepcionImpar?{elegible:true,version:2}:{}), titularAusente?.id || null]);
   const neg = rows[0];
 
   await q(
@@ -472,8 +500,12 @@ async function ingresarMensajeUnico(empresa, {
         : (agente ? ' · asignado por reparto equitativo entre agentes activos' : recepcionImpar ? ' · recepción pendiente de elección de sucursal' : ' · sin agentes activos disponibles')),
     'Bot');
   if (enlace) {
-    await q('UPDATE negociaciones SET enlace_agente_id=$3 WHERE id=$1 AND empresa_id=$2', [neg.id, empresa.id, enlace.id]);
-    await historial(empresa.id, neg.id, `🔗 Asignado a ${enlace.nombre} por su enlace de WhatsApp`, 'Sistema');
+    await q('UPDATE negociaciones SET enlace_agente_id=$3 WHERE id=$1 AND empresa_id=$2', [neg.id, empresa.id, titularEnlace?.id || enlace.id]);
+    await historial(empresa.id, neg.id, titularEnlace
+      ? `🔗 Llegó por el enlace de ${titularEnlace.nombre}, que está ausente: lo atiende ${enlace.nombre}`
+      : `🔗 Asignado a ${enlace.nombre} por su enlace de WhatsApp`, 'Sistema');
+  } else if (titularAusente) {
+    await historial(empresa.id, neg.id, `🌴 ${titularAusente.nombre} está ausente: lo atiende ${(await q('SELECT nombre FROM usuarios WHERE id=$1',[agente])).rows[0]?.nombre || 'su reemplazo'}`, 'Sistema');
   }
   await notificar(empresa, 'nuevo', { cliente: contacto.nombre, origen }, [agente], neg.id);
   if (det) await guardarUbicacion(empresa, contacto, neg, det);

@@ -857,9 +857,13 @@ async function aUsuarios() {
        ${sucs.map(s => `<option ${u.sucursal === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></td>
      <td class="hide-m">${esc(u.linea || '')}</td>
      <td class="hide-m">${u.nacimiento ? fd(u.nacimiento) : '<span style="color:var(--warn)">falta</span>'}</td>
-     <td>${u.activo ? '<span style="color:var(--ok)">Activo</span>' : '<span style="color:var(--bad)">Inactivo</span>'}</td>
+     <td>${!u.activo ? '<span style="color:var(--bad)">Inactivo</span>' : u.ausencia
+       ? `<span style="color:var(--warn)" title="Sus clientes los atiende ${esc(u.ausencia.reemplazo || 'su reemplazo')} hasta que vuelva">Ausente</span><br><small class="sub">Cubre ${esc(u.ausencia.reemplazo || '—')}${u.ausencia.regreso_aprox ? ` · vuelve ~${u.ausencia.regreso_aprox.split('-').reverse().slice(0, 2).join('/')}` : ''}</small>`
+       : '<span style="color:var(--ok)">Activo</span>'}</td>
      <td style="text-align:right"><button class="btn ghost sm" data-act="${u.id}" data-v="${u.activo ? 0 : 1}">${u.activo ? 'Bloquear' : 'Activar'}</button>
-       <button class="btn ghost sm" data-pass="${u.id}">Clave</button>${u.rol!=='admin'?`<button class="btn ghost sm" data-usr-eliminar="${u.id}">Eliminar</button>`:''} </td></tr>`).join('')}
+       <button class="btn ghost sm" data-pass="${u.id}">Clave</button>${u.activo ? (u.ausencia
+         ? `<button class="btn ghost sm" data-aus-fin="${u.id}">Terminar ausencia</button>`
+         : `<button class="btn ghost sm" data-aus="${u.id}">Ausencia</button>`) : ''}${u.rol!=='admin'?`<button class="btn ghost sm" data-usr-eliminar="${u.id}">Eliminar</button>`:''} </td></tr>`).join('')}
    </tbody></table>
    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><h3>Alta de usuario</h3>
    <div class="row"><div class="field"><label>Nombre</label><input id="u-nom"></div>
@@ -876,6 +880,37 @@ async function aUsuarios() {
   $$('[data-suc]').forEach(el => el.onchange = () => patch(`/admin/usuarios/${el.dataset.suc}`, { sucursal: el.value }).then(() => toast('Sucursal actualizada', 'ok')));
   $$('[data-act]').forEach(b => b.onclick = async () => {
     await patch(`/admin/usuarios/${b.dataset.act}`, { activo: b.dataset.v === '1' }); aUsuarios();
+  });
+  $$('[data-aus]').forEach(b => b.onclick = () => {
+    const u = us.find(x => x.id === b.dataset.aus); if (!u) return;
+    const opciones = us.filter(x => x.activo && x.id !== u.id && !x.ausencia);
+    modal(`<div class="modal-h"><h3>Ausencia de ${esc(u.nombre)}</h3><button class="x" data-cerrar>✕</button></div>
+      <div class="modal-b">
+        <p class="sub">Mientras esté ausente (vacaciones, licencia), los clientes que busquen a esta persona —su cartera, su enlace de WhatsApp o una transferencia— los atiende quien elijas. Sus clientes siguen siendo suyos. Sus negociaciones abiertas pasan ahora a esa persona.</p>
+        <div class="field"><label for="aus-r">¿Quién cubre la ausencia?</label><select id="aus-r"><option value="">Elegir…</option>
+          ${opciones.map(x => `<option value="${x.id}">${esc(x.nombre)}${x.sucursal ? ' · ' + esc(x.sucursal) : ''}</option>`).join('')}</select></div>
+        <div class="field"><label for="aus-f">Regreso aproximado (opcional)</label><input id="aus-f" type="date">
+          <small class="sub">Es solo informativo. Cuando vuelva y marque Disponible u Ocupado, todo vuelve a la normalidad automáticamente, sea la fecha que sea.</small></div>
+        <div class="err" id="aus-e" role="alert"></div></div>
+      <div class="modal-f"><button class="btn ghost" data-cerrar>Cancelar</button><button class="btn" id="aus-ok" disabled>Registrar ausencia</button></div>`);
+    $$('[data-cerrar]').forEach(x => x.onclick = cerrar);
+    $('#aus-r').onchange = () => { $('#aus-ok').disabled = !$('#aus-r').value; };
+    $('#aus-ok').onclick = async () => {
+      $('#aus-ok').disabled = true;
+      try {
+        const r = await post(`/admin/usuarios/${u.id}/ausencia`, { reemplazoId: $('#aus-r').value, regresoAprox: $('#aus-f').value || null });
+        cerrar(); toast(`${r.reemplazo.nombre} cubre a ${r.titular.nombre}. Negociaciones abiertas pasadas: ${r.negociaciones}.`, 'ok', 'Ausencia registrada');
+        aUsuarios();
+      } catch (e) { $('#aus-e').textContent = e.message; $('#aus-ok').disabled = false; }
+    };
+  });
+  $$('[data-aus-fin]').forEach(b => b.onclick = async () => {
+    const u = us.find(x => x.id === b.dataset.ausFin); if (!u) return;
+    if (!await confirmar('Terminar ausencia', `${esc(u.nombre)} vuelve a recibir sus clientes y sus negociaciones abiertas regresan a su cartera.`, 'Terminar ausencia')) return;
+    try {
+      const r = await del(`/admin/usuarios/${u.id}/ausencia`);
+      toast(`Negociaciones devueltas a ${r.titular.nombre}: ${r.negociaciones}.`, 'ok', 'Ausencia terminada'); aUsuarios();
+    } catch (e) { toast(e.message, 'bad', 'Ausencia'); }
   });
   $$('[data-usr-eliminar]').forEach(b => b.onclick = () => {
     const u = us.find(x => x.id === b.dataset.usrEliminar);
