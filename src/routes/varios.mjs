@@ -137,10 +137,19 @@ r.get('/com/resumen', requiere(), async (req, res) => {
   res.json({ grupos: grupos.rows, usuarios: usuarios.rows });
 });
 
+/** Grupo interno al que pertenece quien consulta; administración ve todos. Para el resto, no existe. */
+async function grupoDe(req, id) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id || ''))) return null;
+  const { rows } = await q('SELECT * FROM grupos WHERE id=$1 AND empresa_id=$2', [id, req.empresaId]);
+  const g = rows[0];
+  return g && (req.user.rol === 'admin' || (g.miembros || []).includes(req.user.id)) ? g : null;
+}
+
 r.get('/com/mensajes', requiere(), async (req, res) => {
   const { tipo, id } = req.query;
   let rows;
   if (tipo === 'grupo') {
+    if (!await grupoDe(req, id)) return res.status(404).json({ error: 'grupo no encontrado' });
     ({ rows } = await q(
       `SELECT m.*, u.nombre AS autor FROM mensajes_internos m JOIN usuarios u ON u.id=m.de_id
         WHERE m.grupo_id=$1 AND m.empresa_id=$2 ORDER BY m.ts ASC LIMIT 300`, [id, req.empresaId]));
@@ -164,8 +173,7 @@ r.post('/com/mensajes', requiere(), async (req, res) => {
   const { tipo, id, texto } = req.body || {};
   if (!texto?.trim()) return res.status(422).json({ error: 'texto requerido' });
   if (tipo === 'grupo') {
-    const { rows } = await q('SELECT * FROM grupos WHERE id=$1 AND empresa_id=$2', [id, req.empresaId]);
-    const g = rows[0];
+    const g = await grupoDe(req, id);
     if (!g) return res.status(404).json({ error: 'grupo no encontrado' });
     // El autor va como uuid ($3) y como texto ($5): PostgreSQL no admite un mismo parámetro con dos tipos.
     await q(`INSERT INTO mensajes_internos (empresa_id,grupo_id,de_id,txt,leido)

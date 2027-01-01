@@ -32,7 +32,7 @@ assert.equal(numeroCentral('802', { formato: 'internacional' }), '802');
 assert.deepEqual(destinosCentral('+595981000333', { formato: 'nacional' }).map(x => x.destino), ['981000333', '0981000333', '595981000333', '+595981000333']);
 assert.deepEqual(destinosCentral('+595981000333', { formato: 'local' }, false).map(x => x.destino), ['0981000333']);
 assert.deepEqual(destinosCentral('802', {}).map(x => x.destino), ['802']);
-assert.equal(motivoSIP(486).falla, false); assert.equal(motivoSIP(404, '801').falla, true); assert.match(motivoSIP(403, '801').texto, /801/);
+assert.equal(motivoSIP(486).falla, false); assert.equal(motivoSIP(404, '100').falla, true); assert.match(motivoSIP(403, '100').texto, /100/);
 // Mensajes y SDP
 const m = analizar('SIP/2.0 200 OK\r\nv: SIP/2.0/UDP 1.2.3.4:5062;branch=z9hG4bKa;received=5.6.7.8;rport=4000\r\ni: abc\r\nCSeq: 1 REGISTER\r\n\r\n');
 assert.equal(m.codigo, 200); assert.equal(m.h['call-id'][0], 'abc');
@@ -41,18 +41,18 @@ assert.deepEqual(leerSDP(sdp({ ip: '1.2.3.4', puerto: 40002, pts: [0] })), { ip:
 // Llamadas contra la central falsa
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const central = spawn(process.execPath, [fileURLToPath(new URL('../pasarela-telefono/pruebas/central_falsa.mjs', import.meta.url))],
-  { env: { ...process.env, SIP_PUERTO: '15070', CONTROL: '15071', USUARIO: '801', CLAVE: 'secreta' }, stdio: 'ignore' });
+  { env: { ...process.env, SIP_PUERTO: '15070', CONTROL: '15071', USUARIO: '100', CLAVE: 'secreta' }, stdio: 'ignore' });
 const ctl = async p => (await fetch('http://127.0.0.1:15071' + p)).json();
 try {
   await espera(600);
   // Contraseña equivocada: no registra
-  const mala = new TelefoniaSIP({ servidor: '127.0.0.1', puerto: 15070, usuario: '801', clave: 'mal', puertoLocal: 15062, ipPublica: '127.0.0.1' });
+  const mala = new TelefoniaSIP({ servidor: '127.0.0.1', puerto: 15070, usuario: '100', clave: 'mal', puertoLocal: 15062, ipPublica: '127.0.0.1' });
   const avisos = []; mala.on('aviso', a => avisos.push(a));
   await mala.revisar(); mala.detener();
   assert.equal(mala.ag, null); assert.ok(avisos.some(a => /usuario o la contraseña/.test(a)), avisos.join(' | '));
   assert.ok(!avisos.join(' ').includes('mal'), 'La contraseña no aparece en los avisos');
 
-  const t = new TelefoniaSIP({ servidor: '127.0.0.1', puerto: 15070, usuario: '801', clave: 'secreta', puertoLocal: 15063, ipPublica: '127.0.0.1', rtpDesde: 41000, rtpHasta: 41020 });
+  const t = new TelefoniaSIP({ servidor: '127.0.0.1', puerto: 15070, usuario: '100', clave: 'secreta', puertoLocal: 15063, ipPublica: '127.0.0.1', rtpDesde: 41000, rtpHasta: 41020 });
   const ev = []; for (const n of ['equipo', 'llamada', 'estado', 'fin']) t.on(n, x => ev.push([n, x]));
   await t.iniciar();
   assert.ok(t.ag, 'Registrada'); assert.equal((await ctl('/estado')).registrado, true);
@@ -100,7 +100,7 @@ try {
   await ctl('/ruta?' + new URLSearchParams({ patron: '^nada$' }));
   const ref6 = await t.marcar('+595981000888'); await espera(700);
   assert.equal((await ctl('/estado')).intentos.length, 4);
-  assert.equal(fin(ref6).falla, true); assert.match(fin(ref6).motivo, /ruta de salida para el interno 801/);
+  assert.equal(fin(ref6).falla, true); assert.match(fin(ref6).motivo, /ruta de salida para el interno 100/);
   // Igual si la central reproduce una locución antes de rechazar (183 y después 404)
   await ctl('/ruta?' + new URLSearchParams({ patron: '^595', demora: '200', locucion: '150' }));
   const ref8 = await t.marcar('+595981000888'); await espera(1300);

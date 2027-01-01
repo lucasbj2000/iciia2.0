@@ -1,4 +1,5 @@
 import { esBSUID } from './whatsapp-bsuid-impar.mjs';
+import { contextoAuditoria } from './contexto-auditoria.mjs';
 import { q, tx, telNorm } from './db.mjs';
 import { buscarPorTelefono } from './telefonos-impar.mjs';
 import { emitir } from './realtime.mjs';
@@ -45,9 +46,10 @@ export async function notificar(empresa, tipo, vars = {}, base = [], ref = null)
   emitir(empresa.id, 'noti', { tipo, titulo: regla.t, msg, tono: regla.tono, ref }, uids);
 }
 
-export const auditar = (empresaId, usuario, accion, detalle, ip) =>
-  q('INSERT INTO auditoria (empresa_id,usuario,accion,detalle,ip) VALUES ($1,$2,$3,$4,$5)',
-    [empresaId, usuario, accion, detalle || '', ip || null]);
+/** Guarda también el usuario de ingreso: el nombre visible lo puede cambiar cada persona. */
+export const auditar = (empresaId, usuario, accion, detalle, ip, actor = contextoAuditoria.getStore()) =>
+  q('INSERT INTO auditoria (empresa_id,usuario,accion,detalle,ip,usuario_login,usuario_id) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+    [empresaId, usuario, accion, detalle || '', ip || null, actor?.usuario || null, actor?.id || null]);
 
 export const historial = (empresaId, negId, txt, por) =>
   q('INSERT INTO historial (empresa_id,negociacion_id,txt,por) VALUES ($1,$2,$3,$4)',

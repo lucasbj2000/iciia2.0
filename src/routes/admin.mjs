@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { q, tx, crearEmpresa, FLAGS_DEF, NOTI_DEF, REGLAS_DEF, flagsDefault } from '../db.mjs';
-import { requiere, hash } from '../auth.mjs';
+import { requiere, hash, alcanceSQL } from '../auth.mjs';
 import { auditar } from '../core.mjs';
 import { iniciarAusencia, terminarAusencia } from '../ausencias-impar.mjs';
-import { problemaClave } from '../seguridad-impar.mjs';
+import { problemaClave, claveAlAzar } from '../seguridad-impar.mjs';
 import { listarCambios } from '../colaboracion.mjs';
 import { emitir } from '../realtime.mjs';
 import { reprocesarCuarentena } from '../worker.mjs';
@@ -212,13 +212,15 @@ r.post('/usuarios', requiere('admin'), async (req, res) => {
   if (motivo) return res.status(422).json({ error: motivo });
   const { rows } = await q('SELECT 1 FROM usuarios WHERE empresa_id=$1 AND lower(usuario)=lower($2)', [req.empresaId, b.usuario]);
   if (rows.length) return res.status(409).json({ error: 'Ese usuario ya existe en la empresa.' });
+  // Sin contraseña escrita se genera una al azar y se muestra una sola vez (antes quedaba una fija).
+  const claveInicial = b.password ? null : claveAlAzar();
   const { rows: ns } = await q(
     `INSERT INTO usuarios (empresa_id,nombre,usuario,pass_hash,rol,sucursal,linea,equipo,email,nacimiento,disponibilidad)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'fuera') RETURNING id`,
-    [req.empresaId, b.nombre, b.usuario.toLowerCase(), await hash(b.password || '1234'), b.rol || 'agente',
+    [req.empresaId, b.nombre, b.usuario.toLowerCase(), await hash(claveInicial || b.password), b.rol || 'agente',
      b.sucursal || '', b.linea || '', b.equipo || null, b.email || '', b.nacimiento || null]);
   await auditar(req.empresaId, req.user.nombre, 'Usuario', `Alta ${b.nombre}`, req.ip);
-  res.json({ ok: true, id: ns[0].id });
+  res.set('Cache-Control', 'no-store').json({ ok: true, id: ns[0].id, claveInicial });
 });
 
 r.patch('/usuarios/:id', requiere('admin'), async (req, res) => {
@@ -385,9 +387,12 @@ r.post('/outbox/reintentar', requiere('admin'), async (req, res) => {
 
 /* ================= UBICACIONES ================= */
 r.get('/ubicaciones', requiere(), async (req, res) => {
+  // Cada rol ve las ubicaciones de las negociaciones a su alcance.
+  const { where, params } = await alcanceSQL(req.user, req.empresaId, 'n', 2);
   const { rows } = await q(
     `SELECT u.*, c.nombre AS cliente, c.tel FROM ubicaciones u JOIN contactos c ON c.id=u.contacto_id
-      WHERE u.empresa_id=$1 ORDER BY u.ts DESC LIMIT 200`, [req.empresaId]);
+       LEFT JOIN negociaciones n ON n.id=u.negociacion_id
+      WHERE u.empresa_id=$1 ${where} ORDER BY u.ts DESC LIMIT 200`, [req.empresaId, ...params]);
   res.json(rows);
 });
 

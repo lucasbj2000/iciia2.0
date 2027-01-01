@@ -76,6 +76,7 @@ $('#form-login').onsubmit = async e => {
     $('#l-pwd').value = '';
     await arrancar(true,r);
     document.documentElement.classList.remove('sesion-verificando');
+    if (r.claveDebil) setTimeout(() => toast('Tu contraseña es corta. Cambiala en Configuración por una de 10 caracteres o más.', 'warn', 'Seguridad'), 2500);
   } catch (ex) {
     if (accesoAceptado) {
       // No pedir de nuevo credenciales que el servidor ya aceptó.
@@ -269,11 +270,18 @@ function vigilarRealtime() {
   });
   window.addEventListener('online', () => { if (S.token && S.empresa) conectarRealtime(); });
 }
-function conectarRealtime() {
+let ssePedido = 0;
+async function conectarRealtime() {
   clearTimeout(sseReintento);
   if (window._sse) window._sse.close();
   if (!S.empresa) return;
-  const es = new EventSource(`/api/stream?token=${encodeURIComponent(S.token)}&empresa=${S.empresa.id}`);
+  // El canal en vivo usa un pase propio: la sesión nunca viaja en la dirección.
+  const intento = ++ssePedido;
+  let pase;
+  try { ({ pase } = await get('/sesion/canal')); }
+  catch { if (intento === ssePedido) reconectarRealtime(); return; }
+  if (intento !== ssePedido || !S.token || !S.empresa) return;
+  const es = new EventSource(`/api/stream?token=${encodeURIComponent(pase)}`);
   window._sse = es;
   sseUltimaSenal = Date.now();
   vigilarRealtime();

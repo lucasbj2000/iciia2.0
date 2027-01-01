@@ -1,7 +1,7 @@
 /* ============ Reportes IMPAR ============
    Mismos datos y mismo alcance de permisos que antes (los define el servidor según el rol):
    admin/gerente ven toda la empresa, jefe su equipo y agente sus propias negociaciones. */
-import { $, $$, esc, S, get, gs, fd, fdate, fx, etapa, bajar, vacio, skeleton, toast, DISPONIBILIDAD } from './core.js';
+import { $, $$, esc, S, get, gs, fd, fdate, fx, etapa, bajar, celdaCSV, vacio, skeleton, toast, DISPONIBILIDAD } from './core.js';
 import { fichaNeg } from './ficha.js';
 import { seccionCampanas, montarCampanas } from './reporte-campanas.js';
 import { montarCalendarioEstados } from './calendario-estados.js';
@@ -554,7 +554,7 @@ function pintar(d) {
     const head = ['creada', 'cliente', 'telefono', 'origen', 'etapa', 'agente', 'sucursal', 'linea', 'valor', 'monto_cierre', 'motivo', 'marcadores'];
     const filas = ns.map(n => [fdate(n.creado), n.cliente, n.tel, n.origen, etapa(n.etapa).nombre,
       n.agente_nombre || '', n.sucursal, n.linea, n.valor, n.monto_cierre, n.motivo || '',
-      (n.marcadores || []).join('/')].map(v => String(v ?? '').replace(/;/g, ',')).join(';'));
+      (n.marcadores || []).join('/')].map(v => celdaCSV(v).replace(/;/g, ',')).join(';'));
     bajar(`reporte_${S.empresa.codigo}_${d.desde}_a_${d.hasta}.csv`, [head.join(';'), ...filas].join('\n'));
     toast('Reporte exportado', 'ok');
   };

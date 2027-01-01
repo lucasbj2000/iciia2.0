@@ -12,7 +12,7 @@ echo "1/3 Instalando dependencias de la pasarela en $DIR…"
 npm install --omit=dev --no-audit --no-fund -s
 if [ ! -f pasarela.env ]; then
   cp pasarela.env.ejemplo pasarela.env; chmod 600 pasarela.env
-  sed -i 's#^CRM_URL=.*#CRM_URL=https://crm.iciia.tech#; s/^# PASARELA_MODO=central/PASARELA_MODO=central/; s/^# SIP_SERVIDOR=/SIP_SERVIDOR=/; s/^# SIP_PUERTO=7560/SIP_PUERTO=7560/; s/^# SIP_USUARIO=/SIP_USUARIO=/; s/^# SIP_CLAVE=/SIP_CLAVE=/; s/^# SIP_PUERTO_LOCAL=/SIP_PUERTO_LOCAL=/; s/^# RTP_PUERTO_DESDE=/RTP_PUERTO_DESDE=/; s/^# RTP_PUERTO_HASTA=/RTP_PUERTO_HASTA=/' pasarela.env
+  sed -i 's#^CRM_URL=.*#CRM_URL=https://crm.iciia.tech#; s/^# PASARELA_MODO=central/PASARELA_MODO=central/; s/^# SIP_SERVIDOR=/SIP_SERVIDOR=/; s/^# SIP_PUERTO=/SIP_PUERTO=/; s/^# SIP_USUARIO=/SIP_USUARIO=/; s/^# SIP_CLAVE=/SIP_CLAVE=/; s/^# SIP_PUERTO_LOCAL=/SIP_PUERTO_LOCAL=/; s/^# RTP_PUERTO_DESDE=/RTP_PUERTO_DESDE=/; s/^# RTP_PUERTO_HASTA=/RTP_PUERTO_HASTA=/' pasarela.env
   echo "2/3 Se creó pasarela.env con el modo central."
 else echo "2/3 pasarela.env ya existe: no se toca."; fi
 LOCAL=$(grep -E '^SIP_PUERTO_LOCAL=' pasarela.env | cut -d= -f2); LOCAL=${LOCAL:-5062}

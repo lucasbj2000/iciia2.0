@@ -1,6 +1,6 @@
 /* IMPAR · Reporte de campañas: quiénes entraron con el mensaje automático de una campaña
    (por ejemplo «Mas info de GREEN FRIDAY») o desde un anuncio de Meta. */
-import { $, $$, esc, S, get, gs, fd, fdate, etapa, bajar, vacio, toast } from './core.js';
+import { $, $$, esc, S, get, gs, fd, fdate, etapa, bajar, celdaCSV, vacio, toast } from './core.js';
 import { fichaNeg } from './ficha.js';
 import { ic } from './iconos.js';
 
@@ -79,7 +79,7 @@ function exportar(d) {
   const head = ['ingreso', 'cliente', 'telefono', 'etapa', 'sucursal', 'responsable', 'linea', 'monto_cierre', 'motivo', 'via'];
   const filas = (d.negociaciones || []).map(n => [fdate(n.ingreso), n.cliente, n.tel, etapa(n.etapa).nombre, n.sucursal, n.agente_nombre || '',
     n.linea, montoDe(n), n.motivo || '', n.via === 'anuncio' ? 'Anuncio de Meta' : 'Mensaje automático']
-    .map(v => String(v ?? '').replace(/;/g, ',')).join(';'));
+    .map(v => celdaCSV(v).replace(/;/g, ',')).join(';'));
   const nombre = String(d.texto).normalize('NFD').replace(/[^\w]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
   bajar(`campana_${nombre}_${d.desde}_a_${d.hasta}.csv`, [head.join(';'), ...filas].join('\n'));
   toast('Campaña exportada', 'ok');

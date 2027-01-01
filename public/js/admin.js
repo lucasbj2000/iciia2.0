@@ -868,7 +868,7 @@ async function aUsuarios() {
    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><h3>Alta de usuario</h3>
    <div class="row"><div class="field"><label>Nombre</label><input id="u-nom"></div>
      <div class="field"><label>Usuario</label><input id="u-usr"></div>
-     <div class="field"><label>Contraseña inicial</label><input id="u-pwd" type="password" value="1234"></div>
+     <div class="field"><label>Contraseña inicial</label><input id="u-pwd" type="password" autocomplete="new-password" minlength="10" placeholder="Vacía: se genera una segura"></div>
      <div class="field"><label>Nacimiento</label><input id="u-nac" type="date"></div></div>
    <div class="row"><div class="field"><label>Rol</label><select id="u-rol">${ROLES.map(r => `<option>${r}</option>`).join('')}</select></div>
      <div class="field"><label>Sucursal</label><select id="u-suc">${sucs.map(s => `<option>${esc(s)}</option>`).join('')}</select></div>
@@ -919,7 +919,7 @@ async function aUsuarios() {
   $$('[data-pass]').forEach(b => b.onclick = () => {
     modal(`<div class="modal-h"><h3>Nueva contraseña</h3><button class="x" data-cerrar>✕</button></div>
       <div class="modal-b"><div class="field"><label>Contraseña</label><input id="np" type="password" autocomplete="new-password">
-        <small class="sub">Al guardarla se cierran las sesiones abiertas de esa persona.</small></div>
+        <small class="sub">10 caracteres o más. Al guardarla se cierran las sesiones abiertas de esa persona.</small></div>
       <div class="err" id="np-e"></div></div>
       <div class="modal-f"><button class="btn ghost" data-cerrar>Cancelar</button><button class="btn" id="np-ok">Guardar</button></div>`);
     $$('[data-cerrar]').forEach(x => x.onclick = cerrar);
@@ -931,10 +931,18 @@ async function aUsuarios() {
   });
   $('#u-crear').onclick = async () => {
     try {
-      await post('/admin/usuarios', { nombre: $('#u-nom').value.trim(), usuario: $('#u-usr').value.trim(),
+      const creado = await post('/admin/usuarios', { nombre: $('#u-nom').value.trim(), usuario: $('#u-usr').value.trim(),
         password: $('#u-pwd').value, rol: $('#u-rol').value, sucursal: $('#u-suc').value,
         linea: $('#u-lin').value, equipo: $('#u-jef').value || null, nacimiento: $('#u-nac').value || null });
       toast('Usuario creado', 'ok'); aUsuarios();
+      if (creado.claveInicial) {
+        modal(`<div class="modal-h"><h3>Contraseña inicial</h3><button class="x" data-cerrar>✕</button></div>
+          <div class="modal-b"><p>Copiala ahora y entregásela en privado. No se vuelve a mostrar.</p>
+          <div class="field"><label for="u-inicial">Contraseña</label><input id="u-inicial" readonly value="${esc(creado.claveInicial)}"></div></div>
+          <div class="modal-f"><button class="btn" data-cerrar>Ya la copié</button></div>`);
+        $$('[data-cerrar]').forEach(x => x.onclick = cerrar);
+        $('#u-inicial').select();
+      }
     } catch (e) { toast(e.data?.error || e.message, 'bad'); }
   };
 }
@@ -1191,7 +1199,7 @@ async function aAudit() {
   const rows = await get('/admin/auditoria');
   AB().innerHTML = `<div class="card-box"><h3>Historial de cambios</h3><form id="audit-filtro" class="row"><div class="field"><label for="audit-entidad">Sector</label><select id="audit-entidad"><option value="">Todos</option><option value="negociaciones">Negociaciones</option><option value="contactos">Contactos</option><option value="usuarios">Empleados y accesos</option></select></div><div class="field"><label for="audit-buscar">Usuario o campo</label><input id="audit-buscar" maxlength="100"></div><button class="btn" type="submit">Buscar</button></form><div id="audit-cambios"></div><button class="btn ghost sm" id="audit-mas" hidden>Cargar anteriores</button></div><div class="card-box"><h3>Registro de actividad</h3>
    <table><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th><th class="hide-m">IP</th></tr></thead>
-   <tbody>${rows.map(a => `<tr><td>${fdate(a.ts)}</td><td>${esc(a.usuario)}</td><td>${esc(a.accion)}</td>
+   <tbody>${rows.map(a => `<tr><td>${fdate(a.ts)}</td><td>${esc(a.usuario)}${a.usuario_login ? `<br><small class="mono">${esc(a.usuario_login)}</small>` : ''}</td><td>${esc(a.accion)}</td>
      <td>${esc(a.detalle)}</td><td class="hide-m mono">${esc(a.ip || '')}</td></tr>`).join('')
      || '<tr><td colspan="5" class="empty">Sin registros</td></tr>'}</tbody></table></div>`;
   let cursor=null,busy=false,revision=0;
