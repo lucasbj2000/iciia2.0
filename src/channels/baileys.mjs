@@ -237,7 +237,7 @@ export async function iniciar(canal) {
           S.qr = qrImagen; S.qrEn = Date.now();
           S.estado = 'pendiente';
           await actualizar(id, 'pendiente', '');
-          emitir(canal.empresa_id, 'canal:qr', { canalId: id, qr: S.qr });
+          emitir(canal.empresa_id, 'canal:qr', { canalId: id });
         }
         if (connection === 'open') {
           const cambioReal = S.estado !== 'conectado';

@@ -7,6 +7,7 @@ import { emitir } from '../realtime.mjs';
 import * as ubi from '../ubicaciones.mjs';
 import { conversacionContacto } from '../conversacion-contacto.mjs';
 import {consultarDestinos,cambiarResponsable} from '../responsable-contacto-impar.mjs';
+import { celdaSegura } from '../seguridad-impar.mjs';
 import { buscarPosiblesDuplicados, unificarManual } from '../duplicados-impar.mjs';
 
 const r = Router();
@@ -78,6 +79,9 @@ r.patch('/:id/responsable',requiere(),async(req,res)=>{
   }
 });
 
+const VISIBLES_AJENOS = ['id', 'nombre', 'tel', 'ciudad', 'sucursal', 'linea', 'frecuente', 'creado', 'responsable_id', 'responsable',
+  'n_negociaciones', 'etapa_abierta', 'neg_abierta_id'];
+
 r.get('/', requiere(), async (req, res) => {
   const busca = String(req.query.q || '').trim().toLowerCase();
   const libres = req.query.filtro === 'libres';
@@ -116,6 +120,8 @@ r.get('/', requiere(), async (req, res) => {
 
   const { rows } = await q(
     `SELECT c.*, u.nombre AS responsable,
+            ${agenteParam ? `(c.responsable_id = ${agenteParam} OR EXISTS (SELECT 1 FROM negociaciones nx
+              WHERE nx.contacto_id=c.id AND nx.empresa_id=c.empresa_id AND nx.agente_id=${agenteParam}))` : 'TRUE'} AS a_cargo,
             (SELECT COUNT(*) FROM negociaciones n
               WHERE n.contacto_id=c.id AND n.empresa_id=c.empresa_id) AS n_negociaciones,
             (SELECT n.etapa FROM negociaciones n
@@ -126,7 +132,8 @@ r.get('/', requiere(), async (req, res) => {
               ORDER BY n.creado ASC LIMIT 1) AS neg_abierta_id
        FROM contactos c LEFT JOIN usuarios u ON u.id=c.responsable_id
       WHERE ${cond.join(' AND ')} ORDER BY c.creado DESC LIMIT 500`, params);
-  res.json(rows);
+  // En la búsqueda general, el agente ve de los clientes ajenos solo lo necesario para ubicarlos o pedirlos.
+  res.json(rows.map(({ a_cargo, ...c }) => a_cargo ? c : Object.fromEntries(VISIBLES_AJENOS.map(k => [k, c[k]]))));
 });
 
 r.get('/chequeo', requiere(), async (req, res) => {
@@ -140,7 +147,7 @@ r.get('/chequeo', requiere(), async (req, res) => {
   if (!rows[0] && req.user.rol === 'agente') {
     return res.json({ duplicado: true, mensaje: 'Ese cliente ya tiene una negociación abierta.' });
   }
-  res.json({ duplicado: true, ...rows[0], etapaNombre: nombreEtapa(req.empresa, rows[0].etapa) });
+  res.json({ duplicado: true, ...rows[0], etapaNombre: nombreEtapa(req.empresa, rows[0]?.etapa || dup.etapa) });
 });
 
 /* ---------- Duplicados y eliminación (solo administración) ---------- */
@@ -189,7 +196,7 @@ r.get('/export/csv', requiere('admin', 'gerente'), async (req, res) => {
     'SELECT nombre,tel,email,doc,ciudad,direccion,sucursal,linea,frecuente,notas FROM contactos WHERE empresa_id=$1',
     [req.empresaId]);
   const head = ['nombre', 'tel', 'email', 'doc', 'ciudad', 'direccion', 'sucursal', 'linea', 'frecuente', 'notas'];
-  const csv = [head.join(';'), ...rows.map(x => head.map(h => String(x[h] ?? '').replace(/;/g, ',')).join(';'))].join('\n');
+  const csv = [head.join(';'), ...rows.map(x => head.map(h => celdaSegura(x[h]).replace(/;/g, ',')).join(';'))].join('\n');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="contactos_${req.empresa.codigo}.csv"`);
   res.send('\ufeff' + csv);
@@ -370,6 +377,10 @@ r.post('/solicitudes/:sid/resolver', requiere(), async (req, res) => {
   const { rows } = await q('SELECT * FROM solicitudes WHERE id=$1 AND empresa_id=$2', [req.params.sid, req.empresaId]);
   const s = rows[0];
   if (!s) return res.status(404).json({ error: 'no encontrada' });
+  // La resuelve quien tiene el contacto o administración; nunca quien lo pidió.
+  if (!req.esAdmin && (s.para_id !== req.user.id || s.de_id === req.user.id))
+    return res.status(403).json({ error: 'Solo el responsable del contacto o administración puede responder esta solicitud.' });
+  if (s.estado !== 'pendiente') return res.status(409).json({ error: 'Esta solicitud ya fue respondida.' });
   await q('UPDATE solicitudes SET estado=$3, resuelta=now() WHERE id=$1 AND empresa_id=$2',
     [s.id, req.empresaId, aceptar ? 'aceptada' : 'rechazada']);
   if (aceptar) {

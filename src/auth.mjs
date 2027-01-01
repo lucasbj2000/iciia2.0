@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { q } from './db.mjs';
 import crypto from 'node:crypto';
 import { contextoAuditoria } from './contexto-auditoria.mjs';
-import { minutosBloqueo, registrarIntento } from './seguridad-impar.mjs';
+import { minutosBloqueo, registrarIntento, MIN_CLAVE } from './seguridad-impar.mjs';
 
 // Para comparar contra algo cuando el usuario no existe: misma demora, no delata qué cuentas existen.
 const SENUELO = bcrypt.hashSync(crypto.randomUUID(), 12);
@@ -19,15 +19,21 @@ export const SEGUNDOS_SESION=Math.max(8*3600,Number.isFinite(segundos)?segundos:
 export const firmar = u => jwt.sign(
   { uid: u.id, eid: u.empresa_id, rol: u.rol, usr: u.usuario, ver: u.sesion_version || 0 }, SECRET, { expiresIn: SEGUNDOS_SESION, algorithm: 'HS256' });
 
+/** Pase que solo abre el canal en vivo (EventSource obliga a escribirlo en la dirección). */
+export const firmarCanal = u => jwt.sign(
+  { uid: u.id, eid: u.empresa_id, ver: u.sesion_version || 0, uso: 'canal' }, SECRET, { expiresIn: SEGUNDOS_SESION, algorithm: 'HS256' });
+
 const SQL_USUARIO = "SELECT u.*,row_to_json(e) AS _empresa FROM usuarios u "+
   "JOIN empresas e ON e.id=u.empresa_id AND e.codigo='impar' AND e.activa ";
 
 /** Usuario y contraseña: devuelve la sesión o el error. */
 export async function login({ usuario, password }, ip = '') {
-  const us = String(usuario || '').trim().toLowerCase().slice(0, 120);
-  const clave = String(password || '');
-  // Bloqueo por cuenta (exista o no): 5 fallos en 15 minutos frenan la prueba de contraseñas.
-  const espera = await minutosBloqueo(q, us);
+  if (typeof usuario !== 'string' || typeof password !== 'string' || !usuario.trim())
+    return { error: 'Usuario o contraseña incorrectos.' };
+  const us = usuario.trim().toLowerCase().slice(0, 120);
+  const clave = password;
+  // Bloqueo por cuenta (exista o no) y conexión: frena la prueba de contraseñas sin dejar afuera a su dueño.
+  const espera = await minutosBloqueo(q, us, ip);
   if (espera) return { error: `Por seguridad, el acceso a esta cuenta está pausado ${espera} min por intentos fallidos. Si no fuiste vos, avisá al administrador.`, bloqueada: true };
   const { rows } = await q(SQL_USUARIO + "WHERE lower(u.usuario)=$1 AND u.activo LIMIT 1", [us]);
   const user = rows[0];
@@ -36,7 +42,7 @@ export async function login({ usuario, password }, ip = '') {
     const recienBloqueada = await registrarIntento(q, us, ip, false);
     return { error: 'Usuario o contraseña incorrectos.', recienBloqueada, usuario: us };
   }
-  return completarIngreso(user, us, ip);
+  return { ...await completarIngreso(user, us, ip), claveDebil: clave.length < MIN_CLAVE };
 }
 
 async function completarIngreso(user, us, ip) {
@@ -58,6 +64,7 @@ export function requiere(...roles) {
       let p;
       try { p = jwt.verify(t, SECRET, { algorithms: ['HS256'] }); }
       catch { return res.status(401).json({ error: 'token inválido' }); }
+      if (p.uso === 'canal' && String(req.originalUrl || '').split('?')[0] !== '/api/stream') return res.status(401).json({ error: 'token inválido' });
       // Una sola ida a PostgreSQL por petición protegida (antes eran dos).
       // Sin caché de privilegios: bloqueos y cambios de rol se aplican inmediatamente.
       const { rows } = await q(

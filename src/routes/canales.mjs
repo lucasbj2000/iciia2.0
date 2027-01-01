@@ -40,7 +40,8 @@ r.get('/', requiere(), async (req, res) => {
     const s = sanear(c);
     if (c.tipo === 'whatsapp_qr') {
       const e = baileys.estadoSesion(c.id);
-      s.estado = e.estado; s.qr = e.qr; s.numero = e.numero || c.numero;
+      // El QR vincula la línea con un teléfono: solo lo recibe administración.
+      s.estado = e.estado; s.qr = req.esAdmin ? e.qr : null; s.numero = e.numero || c.numero;
       if (e.error) s.ultimo_error = e.error;
     }
     return s;

@@ -15,7 +15,7 @@ Tiene dos modos:
 3. **Instalar en el servidor:** `bash /opt/iciia-crm/pasarela-telefono/instalar-central.sh`
 4. **Completar** `pasarela.env`: `PASARELA_TOKEN` y `SIP_CLAVE` (la contraseña del interno).
 5. **Probar:** `cd /opt/iciia-crm/pasarela-telefono && node pasarela.mjs --probar`
-   Tiene que decir «Central: registrada como interno 801» y «CRM: conexión y token correctos».
+   Tiene que decir «Central: registrada como interno …» y «CRM: conexión y token correctos».
 6. **Dejarla funcionando:** `pm2 start /opt/iciia-crm/pasarela-telefono/pasarela.mjs --name pasarela-central --cwd /opt/iciia-crm/pasarela-telefono && pm2 save`
 
 Un interno atiende una llamada a la vez. Los números se marcan en formato local (0981…);

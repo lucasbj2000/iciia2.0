@@ -32,23 +32,28 @@ try {
   await q('UPDATE usuarios SET activo=false WHERE id=$1', [u.id]); assert.equal((await ver()).v, 3, 'Baja');
 
   // Bloqueo: cuenta que existe y cuenta que no, mismo trato.
+  const A = '10.0.0.1', B = '203.0.113.50', C = '203.0.113.51';
   for (const nombre of ['ana', 'no-existe']) {
     for (let i = 1; i <= BLOQUEO.intentos; i++) {
-      assert.equal(await minutosBloqueo(q, nombre), 0, `${nombre}: intento ${i} permitido`);
-      const recien = await registrarIntento(q, nombre, '10.0.0.1', false);
-      assert.equal(recien, i === BLOQUEO.intentos, 'Avisa una sola vez, al bloquearse');
+      assert.equal(await minutosBloqueo(q, nombre, A), 0, `${nombre}: intento ${i} permitido`);
+      assert.equal(await registrarIntento(q, nombre, A, false), i === BLOQUEO.intentos, 'Avisa una sola vez, al pausarse');
     }
-    assert.ok(await minutosBloqueo(q, nombre) > 0, `${nombre}: bloqueada`);
+    assert.ok(await minutosBloqueo(q, nombre, A) > 0, `${nombre}: conexión pausada`);
+    assert.equal(await minutosBloqueo(q, nombre, B), 0, 'Otra conexión sigue pudiendo');
   }
-  assert.equal(await minutosBloqueo(q, 'otra'), 0, 'No afecta a otras cuentas');
+  assert.equal(await minutosBloqueo(q, 'otra', A), 0, 'No afecta a otras cuentas');
   // Pasado el plazo se libera.
   await q("UPDATE login_intentos SET ts = ts - interval '16 minutes' WHERE usuario='ana'");
-  assert.equal(await minutosBloqueo(q, 'ana'), 0, 'Se libera sola a los 15 minutos');
+  assert.equal(await minutosBloqueo(q, 'ana', A), 0, 'Se libera sola a los 15 minutos');
   // Un ingreso correcto reinicia la cuenta de fallos.
-  for (let i = 0; i < 4; i++) await registrarIntento(q, 'ana', '', false);
-  await registrarIntento(q, 'ana', '', true);
-  await registrarIntento(q, 'ana', '', false);
-  assert.equal(await minutosBloqueo(q, 'ana'), 0, 'Los fallos anteriores a un ingreso correcto no suman');
+  for (let i = 0; i < 4; i++) await registrarIntento(q, 'ana', A, false);
+  await registrarIntento(q, 'ana', A, true);
+  await registrarIntento(q, 'ana', A, false);
+  assert.equal(await minutosBloqueo(q, 'ana', A), 0, 'Los fallos anteriores a un ingreso correcto no suman');
+  // Un extraño que insiste desde varias conexiones no deja afuera a quien ya entró desde la suya.
+  for (const ip of [B, C]) for (let i = 0; i < 5; i++) await registrarIntento(q, 'ana', ip, false);
+  assert.ok(await minutosBloqueo(q, 'ana', '203.0.113.99') > 0, 'Conexión desconocida pausada');
+  assert.equal(await minutosBloqueo(q, 'ana', A), 0, 'Conexión conocida sigue entrando');
   console.log('✔ IMPAR: sesiones revocables y bloqueo por intentos en PostgreSQL.');
 } finally {
   await q(`DROP SCHEMA "${schema}" CASCADE`).catch(() => {});

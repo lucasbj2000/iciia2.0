@@ -119,6 +119,7 @@ node scripts/test-chat-amplio.mjs
 node scripts/test-enlaces-chat.mjs
 node scripts/test-central-unica-impar.mjs
 node scripts/test-publicacion-central.mjs
+node scripts/test-seguridad-impar.mjs
 bash -n scripts/verificar-publicacion-central.sh
 
 echo '› Ejecutando migraciones atómicas en PostgreSQL ANTES de reiniciar PM2…'

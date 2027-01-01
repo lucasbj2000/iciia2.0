@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync, unlinkSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join, extname } from 'node:path';
 import { q } from './db.mjs';
+import { firmarMedia } from './media-firma-impar.mjs';
 
 export const MEDIA_DIR = process.env.MEDIA_DIR || './media';
 if (!existsSync(MEDIA_DIR)) mkdirSync(MEDIA_DIR, { recursive: true });
@@ -88,7 +89,9 @@ export async function borrar(id, empresaId) {
   await q('DELETE FROM archivos WHERE id=$1 AND empresa_id=$2', [id, empresaId]);
   return true;
 }
+/** Dirección que se le pasa a Meta para descargar un adjunto: firmada y con vencimiento. */
 export function urlPublica(rel) {
   const base = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
-  return base ? base + rel : rel;
+  const ruta = firmarMedia(rel);
+  return base ? base + ruta : ruta;
 }

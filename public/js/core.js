@@ -206,6 +206,8 @@ export function confirmar(titulo, texto, textoBoton = 'Confirmar', peligro = tru
 }
 
 /* ---------- UI ---------- */
+/** Evita que Excel ejecute como fórmula un dato escrito por un cliente. Teléfonos y números quedan igual. */
+export const celdaCSV = v => { const s = String(v ?? ''); return /^\s*[=+\-@\t\r]/.test(s) && !/^\s*[+-]?[\d\s().,-]+$/.test(s) ? "'" + s : s; };
 export function bajar(nombre, contenido, tipo = 'text/csv;charset=utf-8') {
   const blob = new Blob(['\ufeff' + contenido], { type: tipo });
   const a = document.createElement('a');

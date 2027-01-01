@@ -12,9 +12,11 @@ import { execFileSync } from 'node:child_process';
 
 import { q, migrar, seed } from './db.mjs';
 import { prepararRecepcionImpar } from './preparar-recepcion-impar.mjs';
-import { login, requiere, firmar } from './auth.mjs';
+import { login, requiere, firmar, firmarCanal } from './auth.mjs';
 import { sseHandler } from './realtime.mjs';
 import { motorSLA, avisarCumples, auditar, notificar } from './core.mjs';
+import { soloServidorWeb } from './seguridad-impar.mjs';
+import { firmarRespuestas, exigirFirmaMedia } from './media-firma-impar.mjs';
 import { unificarDuplicadosExistentes, errorDuplicado } from './duplicados-impar.mjs';
 import { arrancarWorkers } from './worker.mjs';
 import rCampanas from './routes/campanas.mjs';
@@ -66,6 +68,8 @@ if (process.env.JWT_SECRET.length < 24) {
 
 const app = express();
 app.set('trust proxy', 1);
+app.use(soloServidorWeb);
+app.use(firmarRespuestas);
 app.use(compression());
 app.use(helmet({
   contentSecurityPolicy: {
@@ -127,9 +131,9 @@ async function avisarBloqueo(usuario, ip) {
   const { rows } = await q("SELECT u.nombre, e.* FROM usuarios u JOIN empresas e ON e.id=u.empresa_id WHERE lower(u.usuario)=$1 LIMIT 1", [usuario]);
   const emp = rows[0] || (await q("SELECT * FROM empresas WHERE codigo='impar' LIMIT 1")).rows[0];
   if (!emp) return;
-  await auditar(emp.id, 'Sistema', 'Seguridad', `Cuenta pausada 15 min por intentos fallidos: ${usuario}`, ip);
+  await auditar(emp.id, 'Sistema', 'Seguridad', `Ingreso pausado 15 min por intentos fallidos: ${usuario}`, ip);
   const { rows: admins } = await q("SELECT id FROM usuarios WHERE empresa_id=$1 AND rol='admin' AND activo", [emp.id]);
-  if (admins.length) await notificar(emp, 'seguridad', { mensajeCompleto: `Se pausó el acceso de «${usuario}» por 5 intentos fallidos de contraseña. Si no fue esa persona, cambiale la contraseña.` }, admins.map(a => a.id), null);
+  if (admins.length) await notificar(emp, 'seguridad', { mensajeCompleto: `Se pausó el ingreso de «${usuario}» por intentos fallidos de contraseña. Si no fue esa persona, cambiale la contraseña.` }, admins.map(a => a.id), null);
 }
 
 async function responderLogin(req, res, r) {
@@ -138,9 +142,9 @@ async function responderLogin(req, res, r) {
   if (r.error) return res.status(401).json({ error: r.error });
   const { user, empresa } = r;
   // Un error al guardar auditoría NO debe impedir un login válido.
-  auditar(empresa?.id || null, user.nombre, 'Ingreso', 'Login correcto', req.ip)
+  auditar(empresa?.id || null, user.nombre, 'Ingreso', 'Login correcto', req.ip, user)
     .catch(e => console.warn('[login] Auditoría no disponible:', e.message));
-  res.json({ token: r.token, usuario: publicoUsuario(user), empresa: empresa ? publica(empresa) : null });
+  res.json({ token: r.token, claveDebil: r.claveDebil, usuario: publicoUsuario(user), empresa: empresa ? publica(empresa) : null });
 }
 
 app.post('/api/login', limiteLogin, async (req, res) => {
@@ -178,6 +182,10 @@ const publica = e => ({
 app.post('/api/sesion/renovar', requiere(), (req,res) => {
   res.set('Cache-Control','no-store');
   res.json({token: firmar(req.user)});
+});
+// Pase exclusivo del canal en vivo: no sirve para ninguna otra función, aunque quede escrito en un registro.
+app.get('/api/sesion/canal', requiere(), (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ pase: firmarCanal(req.user) });
 });
 // Cierra la sesión en todos los dispositivos (celular perdido, computadora compartida…).
 app.post('/api/sesion/cerrar-todas', requiere(), async (req, res) => {
@@ -237,11 +245,10 @@ app.get('/api/health', async (_req, res) => {
 });
 
 /* ---------- Archivos subidos ----------
-   Públicos a propósito: Meta necesita descargarlos por URL al reenviarlos.
-   Los nombres son UUID irreproducibles, así que no son adivinables. */
-app.use('/media', express.static(MEDIA_DIR, {
-  maxAge: '30d',
+   Solo con enlace firmado y vigente: lo entrega el CRM a quien inició sesión y a Meta al reenviar un adjunto. */
+app.use('/media', exigirFirmaMedia, express.static(MEDIA_DIR, {
   setHeaders: (r2, ruta) => {
+    r2.setHeader('Cache-Control', 'private, max-age=86400');
     r2.setHeader('X-Content-Type-Options', 'nosniff');
     r2.setHeader('Content-Disposition', 'inline');
     // Un archivo subido nunca puede ejecutar código en el CRM, aunque alguien lo disfrace.
@@ -311,6 +318,9 @@ app.use((err, _req, res, _next) => {
     if (!process.env.META_VERIFY_TOKEN) console.warn('  ⚠ Sin META_VERIFY_TOKEN: los canales de Meta no podrán verificarse.');
   });
 })().catch(e => { console.error('✖ Falló el arranque:', e); process.exit(1); });
+
+// Una tarea en segundo plano que falla queda registrada; no apaga el CRM ni corta WhatsApp.
+process.on('unhandledRejection', e => console.error('[sin capturar]', e));
 
 for (const s of ['SIGTERM', 'SIGINT']) {
   process.on(s, () => { console.log(`\n· ${s} recibido, cerrando…`); process.exit(0); });
